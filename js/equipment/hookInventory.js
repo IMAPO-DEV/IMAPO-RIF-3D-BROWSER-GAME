@@ -2,26 +2,28 @@
 // Крюк с верёвкой + единый инвентарь (быстрые слоты и рюкзак).
 var HOOK_RANGE=14;
 var ITEM_DEFS={
- log:{name:"Бревно",icon:"🪵",tool:false},
- bottle:{name:"Бутылка",icon:"🍾",tool:false},
- crate:{name:"Ящик",icon:"📦",tool:false},
- barrel:{name:"Бочка",icon:"🛢️",tool:false},
- plank:{name:"Доска",icon:"🪵",tool:false},
- plastic:{name:"Пластик",icon:"🧴",tool:false},
- glass:{name:"Стекло",icon:"🫙",tool:false},
- rope:{name:"Верёвка",icon:"🪢",tool:false},
- fish:{name:"Рыба",icon:"🐟",tool:false},
- apple:{name:"Яблоко",icon:"🍎",tool:false},
- water:{name:"Вода",icon:"💧",tool:false},
- axe:{name:"Топор",icon:"🪓",tool:true},
- hammer:{name:"Молоток",icon:"🔨",tool:true},
- hook:{name:"Крюк",icon:"🪝",tool:true}
+ log:{name:"Бревно",icon:"🪵",tool:false,weight:8,buoyancy:0.55},
+ bottle:{name:"Бутылка",icon:"🍾",tool:false,weight:1,buoyancy:0.35},
+ crate:{name:"Ящик",icon:"📦",tool:false,weight:6,buoyancy:0.7},
+ barrel:{name:"Бочка",icon:"🛢️",tool:false,weight:25,buoyancy:0.8},
+ plank:{name:"Доска",icon:"🪵",tool:false,weight:4,buoyancy:0.5},
+ plastic:{name:"Пластик",icon:"🧴",tool:false,weight:0.3,buoyancy:0.25},
+ glass:{name:"Стекло",icon:"🫙",tool:false,weight:1.2,buoyancy:1.4},
+ rope:{name:"Верёвка",icon:"🪢",tool:false,weight:2,buoyancy:0.9},
+ fish:{name:"Рыба",icon:"🐟",tool:false,weight:1,buoyancy:0.95},
+ apple:{name:"Яблоко",icon:"🍎",tool:false,weight:0.2,buoyancy:0.8},
+ water:{name:"Вода",icon:"💧",tool:false,weight:5,buoyancy:1.02},
+ axe:{name:"Топор",icon:"🪓",tool:true,weight:3,buoyancy:2.5},
+ hammer:{name:"Молоток",icon:"🔨",tool:true,weight:2,buoyancy:2.2},
+ hook:{name:"Крюк",icon:"🪝",tool:true,weight:1,buoyancy:2}
 };
-function itemDef(type){return ITEM_DEFS[type]||{name:type,icon:"❔",tool:false}}
+function itemDef(type){return ITEM_DEFS[type]||{name:type,icon:"❔",tool:false,weight:2,buoyancy:0.8}}
 function stackMax(type){return itemDef(type).tool?1:99}
 
 function buildHookInventory(opts){
  // opts: scene, camera, dom, loot, getPlayer, getHand, isPaused
+ for(var li of opts.loot){var ld=itemDef(li.type);li.weight=ld.weight;li.buoyancy=ld.buoyancy;
+  if(li.baseRotY===undefined)li.baseRotY=li.g.rotation.y}
  var hot=[null,null,null,null,null];       // слоты 1..5, слот 6 = рюкзак
  var pack=new Array(16).fill(null);
  var selected=0, packOpen=false;
@@ -119,6 +121,7 @@ function buildHookInventory(opts){
      var t=document.elementFromPoint(e2.clientX,e2.clientY);
      var btn=t&&t.closest?t.closest("button[data-area]"):null;
      if(btn)moveSlot({area:area,index:index},{area:btn.dataset.area,index:Number(btn.dataset.index)});
+     else throwFromSlot(area,index,e2.clientX,e2.clientY);
     }else if(area==="hot"){selected=index;render()}
    }
    window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);
@@ -151,72 +154,126 @@ function buildHookInventory(opts){
  },250);
 
  // ---------- Крюк ----------
- var hookGroup=new O6();
- var metal=L8mat(0x9aa7b1,0.35),ropeMat=L8mat(0xc9a86a,0.9);
  function L8mat(c,r){return new w6({color:c,roughness:r})}
- var shaft=new V1(new X9(0.018,0.018,0.3,7),metal);shaft.position.y=0.1;
- var bend=new V1(new XZ(0.09,0.018,6,14,Math.PI*1.25),metal);bend.position.y=-0.08;bend.rotation.z=Math.PI*0.85;
- var tip=new V1(new v$(0.02,0.09,7),metal);tip.position.set(0.085,0.0,0);tip.rotation.z=-0.5;
- var coil=new V1(new XZ(0.07,0.022,6,16),ropeMat);coil.position.y=0.27;coil.rotation.x=Math.PI/2;
- hookGroup.add(shaft,bend,tip,coil);
+ var metal=L8mat(0x8f9aa6,0.32),darkMetal=L8mat(0x5d6873,0.4),ropeMat=L8mat(0xc9a86a,0.95),woodMat=L8mat(0x8a5a33,0.85);
+ // автоматический гарпун: длинная рукоять всегда в руке, стреляет изогнутый наконечник-крюк
+ var handleGroup=new O6();
+ var hShaft=new V1(new X9(0.028,0.034,0.82,9),woodMat);hShaft.rotation.x=Math.PI/2;hShaft.position.z=0.16;
+ var hGrip=new V1(new X9(0.042,0.042,0.34,9),L8mat(0x5d3d22,0.9));hGrip.rotation.x=Math.PI/2;hGrip.position.z=-0.05;
+ var hButt=new V1(new K6(0.05,9,7),darkMetal);hButt.position.z=-0.24;
+ var muzzle=new V1(new XZ(0.055,0.018,6,16),darkMetal);muzzle.position.z=0.58;
+ var reel=new O6();reel.position.set(0,-0.09,0.12);
+ var reelCore=new V1(new X9(0.055,0.055,0.09,10),darkMetal);reelCore.rotation.z=Math.PI/2;reel.add(reelCore);
+ var reelCoil=[];
+ for(var ri=0;ri<4;ri++){var rc=new V1(new XZ(0.062,0.016,6,18),ropeMat);rc.rotation.y=Math.PI/2;rc.position.x=-0.03+ri*0.02;reel.add(rc);reelCoil.push(rc)}
+ handleGroup.add(hShaft,hGrip,hButt,muzzle,reel);
+ handleGroup.traverse(function(o){o.castShadow=true});
+ opts.scene.add(handleGroup);
+ // наконечник: прямой стержень + крюк, изгиб вниз как в 2D
+ var hookGroup=new O6();
+ var tipShaft=new V1(new X9(0.02,0.024,0.44,8),darkMetal);tipShaft.rotation.x=Math.PI/2;tipShaft.position.z=0.1;
+ hookGroup.add(tipShaft);
+ var curvePts=[];
+ for(var cpi=0;cpi<=10;cpi++){var ca=-Math.PI/2+cpi/10*Math.PI*1.5;
+  curvePts.push(new T(0,-0.13-0.13*Math.sin(ca),0.31+0.13*Math.cos(ca)))}
+ for(var csi=0;csi<curvePts.length-1;csi++){
+  var p1=curvePts[csi],p2=curvePts[csi+1],segLen=p1.distanceTo(p2);
+  var cseg=new V1(new X9(0.019,0.019,segLen+0.02,7),darkMetal);
+  cseg.position.copy(p1).add(p2).multiplyScalar(0.5);
+  cseg.quaternion.setFromUnitVectors(new T(0,1,0),p2.clone().sub(p1).normalize());
+  hookGroup.add(cseg);
+ }
+ var tipEnd=curvePts[curvePts.length-1];
+ var tipPoint=new V1(new v$(0.02,0.14,7),metal);
+ tipPoint.position.copy(tipEnd);tipPoint.position.y+=0.05;
+ var tipKnot=new V1(new K6(0.034,8,6),ropeMat);tipKnot.position.z=-0.12;
+ hookGroup.add(tipPoint,tipKnot);
  hookGroup.traverse(function(o){o.castShadow=true});
  opts.scene.add(hookGroup);
- // верёвка сегментами с провисом
- var SEG=10,ropeSegs=[];
+ var aimDir=new T(0,0,1),muzzlePos=new T(),recoil=0;
+ function faceTo(x,z,ms){var pp=opts.getPlayer();window.__rifFace={angle:Math.atan2(x-pp.x,z-pp.z),until:performance.now()+(ms||900)}}
+ function updateHandle(hand,dir,pitch){
+  aimDir.lerp(dir,0.35).normalize();
+  handleGroup.position.copy(hand).addScaledVector(aimDir,-recoil);
+  handleGroup.position.y+=0.02;
+  _m.copy(handleGroup.position).add(aimDir);_m.y+=pitch||0;
+  handleGroup.lookAt(_m);
+  muzzlePos.set(0,0,0.58);handleGroup.localToWorld(muzzlePos);
+  return muzzlePos;
+ }
+ // верёвка сегментами: провис + бегущая волна + петли при разматывании
+ var SEG=18,ropeSegs=[];
  for(var i2=0;i2<SEG;i2++){
-  var seg=new V1(new X9(0.014,0.014,1,5),ropeMat);
+  var seg=new V1(new X9(0.017,0.017,1,5),ropeMat);
   seg.visible=false;opts.scene.add(seg);ropeSegs.push(seg);
  }
- var _a=new T(),_b=new T(),_m=new T(),_d=new T(),_up=new T(0,1,0);
- function ropePoint(hand,end,t,out){
+ var _a=new T(),_b=new T(),_m=new T(),_d=new T(),_up=new T(0,1,0),_perp=new T(),_perp2=new T(),_rh=new T(),_re=new T();
+ function ropePoint(hand,end,t,out,anim){
   out.lerpVectors(hand,end,t);
-  out.y-=Math.sin(t*Math.PI)*Math.min(0.9,hand.distanceTo(end)*0.08);
+  var len=hand.distanceTo(end);
+  out.y-=Math.sin(t*Math.PI)*(anim.sag!==undefined?anim.sag:Math.min(0.9,len*0.08));
+  if(anim.wave){
+   _d.subVectors(end,hand).normalize();
+   _perp.crossVectors(_d,_up);if(_perp.lengthSq()<0.001)_perp.set(1,0,0);_perp.normalize();
+   _perp2.crossVectors(_d,_perp);
+   var env=Math.sin(t*Math.PI),ph=anim.time*anim.waveFreq-t*anim.waveTurns*Math.PI*2;
+   out.addScaledVector(_perp,Math.cos(ph)*anim.wave*env);
+   out.addScaledVector(_perp2,Math.sin(ph)*anim.wave*env*0.7);
+  }
   return out;
  }
- function drawRope(hand,end,show){
+ function drawRope(hand,end,show,anim){
+  anim=anim||{};_rh.copy(hand);_re.copy(end);hand=_rh;end=_re;
   for(var i=0;i<SEG;i++){
    var seg=ropeSegs[i];seg.visible=show;if(!show)continue;
-   ropePoint(hand,end,i/SEG,_a);ropePoint(hand,end,(i+1)/SEG,_b);
+   ropePoint(hand,end,i/SEG,_a,anim);ropePoint(hand,end,(i+1)/SEG,_b,anim);
    _m.addVectors(_a,_b).multiplyScalar(0.5);_d.subVectors(_b,_a);
    seg.position.copy(_m);seg.scale.set(1,Math.max(_d.length(),0.001),1);
    seg.quaternion.setFromUnitVectors(_up,_d.normalize());
   }
  }
+ function hookTop(out){out.set(0,0,-0.12);return hookGroup.localToWorld(out)}
 
- var state="idle"; // idle | throw | pull
+ var state="idle"; // idle | windup | throw | pull
  var target=null,timer=0,fromPos=new T(),hookPos=new T(),lastTime=performance.now();
- var syncUntil=0;
- function setSync(phase,item){
-  window.__rifHook=item?{id:item.id,x:item.x,z:item.z,phase:phase}:null;
+ var syncUntil=0,seed=0,throwDur=0.5,pullPhase=0,wakeTimer=0;
+ function setSync(phase,item,extra){
+  window.__rifHook=item?Object.assign({id:item.id,type:item.type,count:item.count||1,x:item.x,z:item.z,phase:phase},extra||{}):null;
   syncUntil=performance.now()+1200;
  }
  function throwAt(item){
-  state="throw";target=item;timer=0;item.hooked=true;
-  fromPos.copy(hookPos);
+  state="windup";target=item;timer=0;item.hooked=true;item.restY=null;item.restKind=null;
+  seed=Math.random()*100;
+  var p=opts.getPlayer(),dist=Math.hypot(item.x-p.x,item.z-p.z);
+  throwDur=0.22+dist*0.02;faceTo(item.x,item.z,2500);
  }
  function finishPull(){
   var item=target;state="idle";target=null;
-  var left=addItem(item.type,1);
+  var left=addItem(item.type,item.count||1);
   item.hooked=false;
   if(left>0){
+   item.count=left;
    var p=opts.getPlayer(),ang=Math.random()*Math.PI*2;
    item.x=p.x+Math.cos(ang)*1.3;item.z=p.z+Math.sin(ang)*1.3;
    item.g.position.x=item.x;item.g.position.z=item.z;
+   var dropSurf=surfaceY(item.x,item.z,performance.now()/1000,99);
+   item.g.position.y=dropSurf.y+0.28;
+   item.restKind=dropSurf.kind;item.restY=dropSurf.kind==="raft"?item.g.position.y-(opts.getRaft?opts.getRaft().y:0):item.g.position.y;
+   item.restRot={x:item.g.rotation.x,y:item.g.rotation.y,z:item.g.rotation.z};
    item.taken=false;item.g.visible=true;
    setSync("drop",item);showHint("Инвентарь полон — предмет выброшен рядом");
   }else{
-   item.taken=true;item.g.visible=false;
+   item.count=0;item.taken=true;item.g.visible=false;
    setSync("done",item);
    showHint(itemDef(item.type).icon+" "+itemDef(item.type).name+" в инвентаре");
   }
  }
- // клик по предмету: выбираем ближайший к курсору на экране
  opts.dom.addEventListener("pointerdown",function(ev){
   if(ev.button!==0||state!=="idle"||opts.isPaused())return;
   var rect=opts.dom.getBoundingClientRect(),p=opts.getPlayer();
   var best=null,bestScore=1e9;
   for(var item of opts.loot){
-   if(item.taken||item.hooked)continue;
+   if(item.taken||item.hooked||item.thrown||item.sunk)continue;
    _a.set(item.x,item.g.position.y+0.25,item.z).project(opts.camera);
    if(_a.z>1)continue;
    var sx=rect.left+(_a.x*0.5+0.5)*rect.width,sy=rect.top+(-_a.y*0.5+0.5)*rect.height;
@@ -231,38 +288,387 @@ function buildHookInventory(opts){
   throwAt(best);
  });
 
- function update(){
-  var now=performance.now(),dt=Math.min((now-lastTime)/1000,0.05);lastTime=now;
-  var hand=opts.getHand(),p=opts.getPlayer();
-  if(state==="idle"){
-   hookPos.copy(hand);hookPos.y-=0.12;
-   hookGroup.position.copy(hookPos);
-   hookGroup.rotation.set(0.4,0,0.25);
-   drawRope(hand,hookPos,false);
-   if(window.__rifHook&&now>syncUntil)window.__rifHook=null;
-  }else if(state==="throw"&&target){
-   timer+=dt/0.38;
-   var t=Math.min(timer,1);
-   _a.set(target.x,target.g.position.y+0.25,target.z);
-   hookPos.lerpVectors(fromPos,_a,t);
-   hookPos.y+=Math.sin(t*Math.PI)*1.1;
-   hookGroup.position.copy(hookPos);
-   hookGroup.rotation.x+=dt*14;
-   drawRope(hand,hookPos,true);
-   setSync("pull",target);
-   if(t>=1){state="pull"}
-  }else if(state==="pull"&&target){
-   var dx=p.x-target.x,dz=p.z-target.z,dist=Math.hypot(dx,dz);
-   var speed=5.2*dt;
-   if(dist>0.05){
-    var step=Math.min(speed,dist);
-    target.x+=dx/dist*step;target.z+=dz/dist*step;
+ // ---------- Брошенный лут: спавн, баллистика, отскок ----------
+ var THROW_RANGE=12,GRAV=14,spawnSeq=0;
+ function lootMesh(type){
+  var g=new O6(),def=itemDef(type);
+  var main;
+  if(type==="log"||type==="plank"){main=new V1(new X9(0.16,0.16,1.6,9),woodMat);main.rotation.z=Math.PI/2}
+  else if(type==="bottle"||type==="plastic"||type==="glass"){main=new V1(new X9(0.11,0.11,0.5,10),L8mat(0x2e8f6e,0.2));main.rotation.z=Math.PI/2.2}
+  else if(type==="barrel"){main=new V1(new X9(0.32,0.32,0.75,12),L8mat(0x8a4b2a,0.9));main.rotation.z=Math.PI/2}
+  else if(type==="axe"||type==="hammer"||type==="hook"){main=new V1(new j9(0.08,0.08,0.7),woodMat);main.rotation.x=Math.PI/2}
+  else{main=new V1(new j9(0.55,0.55,0.55),L8mat(0xa97c4f,0.95))}
+  main.castShadow=true;g.add(main);
+  return g;
+ }
+ function spawnLoot(type,x,z,count,id){
+  var item={g:lootMesh(type),x:x,z:z,ph:Math.random()*6,r:0.55,top:0.4,
+   id:id||("drop-"+Date.now()+"-"+(++spawnSeq)),type:type,baseRotY:Math.random()*6,
+   taken:false,count:count||1,weight:itemDef(type).weight,buoyancy:itemDef(type).buoyancy};
+  item.g.position.set(x,0.4,z);opts.scene.add(item.g);opts.loot.push(item);
+  return item;
+ }
+ window.__rifSpawnLoot=function(data){
+  var ex=opts.loot.find(function(l){return l.id===data.id});
+  if(ex)return ex;
+  var item=spawnLoot(data.type||"crate",data.x,data.z,data.count||1,data.id);
+  if(data.thrown)item.thrown=true;
+  return item;
+ };
+ function screenToGround(cx,cy){
+  var rect=opts.dom.getBoundingClientRect(),p=opts.getPlayer();
+  _a.set(((cx-rect.left)/rect.width)*2-1,-((cy-rect.top)/rect.height)*2+1,0.5).unproject(opts.camera);
+  _d.subVectors(_a,opts.camera.position).normalize();
+  var planeY=p.y+0.2,tt=_d.y<-0.02?(planeY-opts.camera.position.y)/_d.y:40;
+  tt=Math.min(Math.max(tt,0),80);
+  _b.copy(opts.camera.position).addScaledVector(_d,tt);
+  var dx=_b.x-p.x,dz=_b.z-p.z,dist=Math.hypot(dx,dz);
+  if(dist>THROW_RANGE){dx*=THROW_RANGE/dist;dz*=THROW_RANGE/dist;dist=THROW_RANGE}
+  if(dist<1.6){if(dist>0.01){dx*=1.6/dist;dz*=1.6/dist}else{dx=1.6;dz=0}dist=1.6}
+  return{x:p.x+dx,z:p.z+dz,dist:dist};
+ }
+ function throwFromSlot(area,index,cx,cy){
+  var arr=areaArr(area),s=arr[index];if(!s)return;
+  var tgt=screenToGround(cx,cy),p=opts.getPlayer();faceTo(tgt.x,tgt.z,700);
+  arr[index]=null;render();
+  var item=spawnLoot(s.type,p.x,p.z+0.01,s.count);
+  var startY=p.y+1.25;
+  item.g.position.set(p.x,startY,p.z);
+  var gy=surfaceY(tgt.x,tgt.z,performance.now()/1000,startY).y+0.3;
+  var flight=0.55+tgt.dist*0.075;
+  item.thrown=true;item.thrownByMe=true;item.settling=null;item.restY=null;item.restKind=null;item.restRot=null;item.sunk=false;item.inWater=false;
+  item.vel={x:(tgt.x-p.x)/flight,y:(gy-startY+0.5*GRAV*flight*flight)/flight,z:(tgt.z-p.z)/flight};
+  var spinK=2.2/Math.sqrt(item.weight||2);
+  item.spin={x:(Math.random()-0.5)*11*spinK,y:(Math.random()-0.5)*7*spinK,z:(Math.random()-0.5)*11*spinK};
+  item.bounces=0;
+  setSync("throw",item,{vx:item.vel.x,vy:item.vel.y,vz:item.vel.z,y:startY});
+  showHint(itemDef(s.type).icon+" брошено");
+ }
+ function groundY(x,z,now){
+  var water=m7(x,z,now)*0.9-0.05,land=G8(x,z);
+  return{ y:Math.max(water,land), water:land<water-0.05, land:land, waterY:water };
+ }
+ // всплеск: капли + кольца
+ var drops=[],dropIdx=0;
+ for(var di=0;di<90;di++){
+  var dm=new V1(new K6(0.035,6,5),new HQ({color:0xeaf7ff,transparent:true,opacity:0.9,depthWrite:false}));
+  dm.visible=false;opts.scene.add(dm);drops.push({m:dm,vel:new T(),life:0});
+ }
+ var splashRings=[];
+ for(var si=0;si<6;si++){
+  var sm=new V1(new HZ(0.45,0.55,28),new HQ({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
+  sm.rotation.x=-Math.PI/2;sm.visible=false;sm.renderOrder=4;opts.scene.add(sm);
+  splashRings.push({m:sm,t:1});
+ }
+ function splash(x,y,z,power){
+  var n=Math.min(34,10+power*4|0);
+  for(var i=0;i<n;i++){
+   var d=drops[dropIdx++%drops.length],ang=Math.random()*6.28,sp=(0.4+Math.random()*1.1)*Math.min(power,3)*0.55;
+   d.m.position.set(x+(Math.random()-0.5)*0.3,y,z+(Math.random()-0.5)*0.3);
+   d.vel.set(Math.cos(ang)*sp,1.6+Math.random()*2.2*Math.min(power,3)*0.6,Math.sin(ang)*sp);
+   d.life=0.55+Math.random()*0.35;d.m.visible=true;
+   var s=0.6+Math.random()*1.1;d.m.scale.set(s,s*1.5,s);
+  }
+  for(var r of splashRings)if(r.t>=1){r.t=0;r.m.position.set(x,y+0.03,z);r.m.visible=true;break}
+  if(opts.spawnRing)try{opts.spawnRing()(x,y+0.02,z,0.9+power*0.25,0.9)}catch(e){}
+ }
+ function updateSplash(dt){
+  for(var d of drops){if(d.life<=0)continue;d.life-=dt;d.vel.y-=9.5*dt;
+   d.m.position.addScaledVector(d.vel,dt);if(d.life<=0)d.m.visible=false}
+  for(var r of splashRings){if(r.t>=1)continue;r.t+=dt*1.4;
+   var s=0.5+r.t*2.6;r.m.scale.set(s,s,s);r.m.material.opacity=0.55*(1-r.t);
+   if(r.t>=1)r.m.visible=false}
+ }
+
+ // ---------- звуки крюка ----------
+ function audio(){return opts.getAudio?opts.getAudio():null}
+ function sfxShot(){
+  var a=audio();if(!a||!a.ctx)return;
+  a.burst({buf:a.whiteBuf,type:"bandpass",freq:3200,freqEnd:900,q:2.2,dur:0.22,gain:0.16,attack:0.005});
+  a.burst({buf:a.pinkBuf,type:"highpass",freq:1800,q:0.7,dur:0.1,gain:0.1,attack:0.003});
+  a.tone({freq:240,freqEnd:90,dur:0.09,gain:0.08,type:"triangle"});
+ }
+ function sfxCatch(item,inWater){
+  var a=audio();if(!a||!a.ctx)return;
+  var w=item.weight||2;
+  a.tone({freq:1900+Math.random()*500,freqEnd:1100,dur:0.14,gain:0.05,type:"square",filterFreq:2600});
+  a.tone({freq:150-Math.min(w,20)*3,freqEnd:70,dur:0.16,gain:0.1+Math.min(w,25)*0.004,type:"sine"});
+  a.burst({buf:a.pinkBuf,type:"lowpass",freq:700,q:0.6,dur:0.12,gain:0.12,attack:0.004});
+  if(inWater)a.splash(0,0.7);
+ }
+ var dragAcc=0;
+ function sfxDrag(kind,item,speed){
+  var a=audio();if(!a||!a.ctx)return;
+  var w=item.weight||2,g=Math.min(0.22,0.05+speed*0.03+w*0.004);
+  if(kind==="water"){
+   a.burst({buf:a.pinkBuf,type:"bandpass",freq:750+Math.random()*250,freqEnd:420,q:0.8,dur:0.28,gain:g,attack:0.05,bus:a.ambBus});
+  }else if(kind==="raft"){
+   a.burst({buf:a.pinkBuf,type:"lowpass",freq:520,q:1.2,dur:0.16,gain:g,attack:0.01});
+   a.tone({freq:110+Math.random()*30,freqEnd:75,dur:0.12,gain:g*0.5,type:"triangle"});
+  }else{ // земля: песок/трава/камень одним шершавым скрежетом
+   a.burst({buf:a.whiteBuf,type:"bandpass",freq:1400+Math.random()*700,q:0.7,dur:0.2,gain:g*0.8,attack:0.03});
+   a.burst({buf:a.pinkBuf,type:"lowpass",freq:600,q:0.5,dur:0.18,gain:g*0.7,attack:0.02});
+  }
+ }
+ // поверхность с учётом плота и коллайдеров (камни, деревья, постройки на плоту)
+ function surfaceY(x,z,now,prevY){
+  var gr=groundY(x,z,now),best=gr.y,kind=gr.water?"water":"land";
+  if(typeof y$==="function"&&opts.getRaft){
+   var loc=y$(x,z),raft=opts.getRaft();
+   if(Math.abs(loc.x)<=2.2&&Math.abs(loc.z)<=1.5){
+    var deck=raft.y+0.32;
+    if(deck>best&&prevY>=deck-0.35){best=deck;kind="raft"}
    }
-   target.g.position.x=target.x;target.g.position.z=target.z;
-   hookPos.set(target.x,target.g.position.y+0.35,target.z);
+  }
+  for(var c of(opts.colliders||[])){
+   var dx=x-c.x,dz=z-c.z,top,bottom;
+   if(c.kind==="raft"){top=(opts.getRaft?opts.getRaft().y:0)+c.top;bottom=(opts.getRaft?opts.getRaft().y:0)+c.bottom}
+   else if(c.ex!==undefined){var q=(dx/c.ex)*(dx/c.ex)+(dz/c.ez)*(dz/c.ez);if(q>=1)continue;
+    top=c.cy+c.ey*Math.sqrt(1-q);bottom=c.cy-c.ey*Math.sqrt(1-q)}
+   else{top=c.top;bottom=c.bottom}
+   var inside;
+   if(c.box){var cs=Math.cos(c.box.yaw),sn=Math.sin(c.box.yaw);
+    inside=Math.abs(dx*cs-dz*sn)<=c.box.hx&&Math.abs(dx*sn+dz*cs)<=c.box.hz}
+   else if(c.ex!==undefined)inside=true;
+   else inside=dx*dx+dz*dz<c.r*c.r;
+   if(inside&&top>best&&prevY>=top-0.4){best=top;kind="solid"}
+  }
+  return{y:best,kind:kind,waterY:gr.waterY};
+ }
+ // боковые столкновения: отталкивание от цилиндров/эллипсоидов/боксов
+ function collideSides(item,prev){
+  var g=item.g;
+  for(var c of(opts.colliders||[])){
+   var dx=g.position.x-c.x,dz=g.position.z-c.z,top,bottom,rad;
+   if(c.kind==="raft"){var ry=opts.getRaft?opts.getRaft().y:0;top=ry+c.top;bottom=ry+c.bottom;rad=c.r}
+   else if(c.ex!==undefined){top=c.cy+c.ey;bottom=c.cy-c.ey;rad=Math.max(c.ex,c.ez)}
+   else{top=c.top;bottom=c.bottom;rad=c.r}
+   if(g.position.y<bottom-0.2||g.position.y>top-0.15)continue; // выше верха: приземлится сверху
+   var rr=rad+0.22,d2=dx*dx+dz*dz;
+   if(d2>=rr*rr||d2<0.0001)continue;
+   var d=Math.sqrt(d2),nx=dx/d,nz=dz/d;
+   g.position.x=c.x+nx*rr;g.position.z=c.z+nz*rr;
+   var vn=item.vel.x*nx+item.vel.z*nz;
+   if(vn<0){item.vel.x-=1.45*vn*nx;item.vel.z-=1.45*vn*nz;
+    item.vel.x*=0.75;item.vel.z*=0.75;item.spin.x*=0.6;item.spin.z*=0.6}
+  }
+ }
+ function freezeRest(item,kind,y){
+  var g=item.g;
+  item.thrown=false;item.thrownByMe=false;item.settling=null;item.pushVel={x:0,z:0};item.inWater=false;item.vel=null;
+  item.restKind=kind;item.restY=kind==="raft"?y-(opts.getRaft?opts.getRaft().y:0)
+   :kind==="water"?0.02+(1-(item.buoyancy===undefined?0.8:item.buoyancy))*0.34:y;
+  item.restRot={x:g.rotation.x,y:g.rotation.y,z:g.rotation.z};
+  item.baseRotY=g.rotation.y;
+  setSync("drop",item);
+ }
+ function flatTarget(a){return Math.round(a/Math.PI)*Math.PI}
+ function updateThrown(dt,now){
+  updateSplash(dt);
+  for(var item of opts.loot){
+   if(!item.thrown||item.taken)continue;
+   var g=item.g,w=item.weight||2,buoy=item.buoyancy===undefined?0.8:item.buoyancy;
+   if(item.settling){ // опрокидывание на твёрдой поверхности: момент силы к плоской позе
+    var st=item.settling;st.t+=dt;
+    var tx=flatTarget(g.rotation.x),tz=flatTarget(g.rotation.z);
+    var ex=tx-g.rotation.x,ez=tz-g.rotation.z;
+    var kk=26/(1+w*0.06);
+    item.spin.x+=ex*kk*dt;item.spin.z+=ez*kk*dt;
+    var damp=Math.exp(-dt*3.2);item.spin.x*=damp;item.spin.z*=damp;item.spin.y*=Math.exp(-dt*4);
+    g.rotation.x+=item.spin.x*dt;g.rotation.y+=item.spin.y*dt;g.rotation.z+=item.spin.z*dt;
+    // центр приподнят, пока предмет стоит углом, и опускается по мере укладки
+    var tilt=Math.min(1,Math.hypot(Math.sin(g.rotation.x),Math.sin(g.rotation.z)));
+    var surf2=surfaceY(item.x,item.z,now,g.position.y+1);
+    var targetY=surf2.y+0.26+(item.r||0.5)*0.85*tilt;
+    g.position.y+=(targetY-g.position.y)*(1-Math.exp(-dt*14));
+    // лёгкое скольжение по инерции с трением
+    item.x+=st.vx*dt;item.z+=st.vz*dt;g.position.x=item.x;g.position.z=item.z;
+    st.vx*=Math.exp(-dt*5);st.vz*=Math.exp(-dt*5);
+    if((Math.abs(ex)<0.025&&Math.abs(ez)<0.025&&Math.abs(item.spin.x)<0.25&&Math.abs(item.spin.z)<0.25)||st.t>2.5){
+     g.rotation.x=tx;g.rotation.z=tz;
+     var surf3=surfaceY(item.x,item.z,now,g.position.y+1);
+     g.position.y=surf3.y+0.26;
+     freezeRest(item,surf3.kind==="water"?"land":surf3.kind,g.position.y);
+    }
+    continue;
+   }
+   if(item.inWater){ // погружение, всплытие или тонутие
+    if(!item.vel)continue;
+    var gr=groundY(item.x,item.z,now),waterY=gr.waterY;
+    if(buoy>=1){ // тяжелее воды: тонет до дна, выловить нельзя
+     item.vel.y+=(-GRAV*(1-1/buoy)-item.vel.y*1.6)*dt;
+     item.vel.x*=Math.exp(-dt*2);item.vel.z*=Math.exp(-dt*2);
+     g.position.x+=item.vel.x*dt;g.position.y+=item.vel.y*dt;g.position.z+=item.vel.z*dt;
+     item.x=g.position.x;item.z=g.position.z;
+     g.rotation.x+=item.spin.x*dt*0.3;g.rotation.z+=item.spin.z*dt*0.3;
+     var bed=G8(item.x,item.z)+0.28;
+     if(g.position.y<=bed){g.position.y=bed;item.sunk=true;freezeRest(item,"sunk",bed);
+      showHint(itemDef(item.type).icon+" утонуло")}
+    }else{
+     var floatY=waterY+0.02+(1-buoy)*0.34; // чем легче, тем выше сидит
+     item.vel.y+=((floatY-g.position.y)*22-item.vel.y*4.5)*dt;
+     item.vel.x*=Math.exp(-dt*2.5);item.vel.z*=Math.exp(-dt*2.5);
+     g.position.x+=item.vel.x*dt;g.position.y+=item.vel.y*dt;g.position.z+=item.vel.z*dt;
+     item.x=g.position.x;item.z=g.position.z;
+     // плавучесть выравнивает предмет плашмя ещё до покоя
+     var wex=flatTarget(g.rotation.x)-g.rotation.x,wez=flatTarget(g.rotation.z)-g.rotation.z;
+     item.spin.x+=wex*7*dt;item.spin.z+=wez*7*dt;
+     g.rotation.x+=item.spin.x*dt*0.6;g.rotation.z+=item.spin.z*dt*0.6;
+     item.spin.x*=Math.exp(-dt*3.5);item.spin.z*=Math.exp(-dt*3.5);
+     if(Math.abs(g.position.y-floatY)<0.02&&Math.abs(item.vel.y)<0.12&&
+        Math.hypot(item.vel.x,item.vel.z)<0.12&&Math.abs(wex)<0.04&&Math.abs(wez)<0.04){
+      g.rotation.x=flatTarget(g.rotation.x);g.rotation.z=flatTarget(g.rotation.z);
+      freezeRest(item,"water",floatY)}
+    }
+    continue;
+   }
+   if(!item.vel)continue;
+   var steps=Math.max(1,Math.ceil(dt/0.008)),sdt=dt/steps;
+   for(var s=0;s<steps&&item.vel;s++){
+    var prevY=g.position.y;
+    item.vel.y-=GRAV*sdt;
+    g.position.x+=item.vel.x*sdt;g.position.y+=item.vel.y*sdt;g.position.z+=item.vel.z*sdt;
+    item.x=g.position.x;item.z=g.position.z;
+    collideSides(item);
+    var surf=surfaceY(item.x,item.z,now,prevY),floor=surf.y+0.28;
+    if(g.position.y<=floor&&item.vel.y<0){
+     var impact=-item.vel.y;
+     if(surf.kind==="water"){
+      g.position.y=floor;
+      if(impact>1.2)splash(item.x,surf.waterY+0.05,item.z,impact*Math.min(1.6,0.5+w*0.08));
+      item.inWater=true; // скорость сохраняется: сначала погружается
+      item.vel.x*=0.45;item.vel.z*=0.45;
+      item.spin.x*=0.4;item.spin.z*=0.4;
+      break;
+     }
+     g.position.y=floor;
+     var gr2=surf.kind==="land"&&typeof B7==="function"?B7(item.x,item.z):{x:0,z:0};
+     var nl=Math.hypot(gr2.x,1,gr2.z),nx=-gr2.x/nl,ny=1/nl,nz=-gr2.z/nl;
+     var vn=item.vel.x*nx+item.vel.y*ny+item.vel.z*nz;
+     var rest=Math.max(0.04,0.42-w*0.035)*(surf.kind==="raft"?0.7:1); // тяжёлое почти не отскакивает
+     item.bounces=(item.bounces||0)+1;
+     if(impact<2.6+w*0.25||item.bounces>3){
+      // не замирает углом: переходит в опрокидывание к плоской позе
+      item.settling={t:0,vx:item.vel.x*0.35,vz:item.vel.z*0.35};
+      item.vel.y=0;
+      break;
+     }
+     if(vn<0){
+      item.vel.x-=(1+rest)*vn*nx;item.vel.y-=(1+rest)*vn*ny;item.vel.z-=(1+rest)*vn*nz;
+      var fric=Math.max(0.25,0.75-w*0.04);
+      item.vel.x*=fric;item.vel.z*=fric;
+      item.spin.x=item.spin.x*0.4+(Math.random()-0.5)*impact*0.7;item.spin.y*=0.5;item.spin.z=item.spin.z*0.4+(Math.random()-0.5)*impact*0.7;
+     }
+    }
+   }
+   if(item.vel&&!item.inWater){g.rotation.x+=item.spin.x*dt;g.rotation.y+=item.spin.y*dt;g.rotation.z+=item.spin.z*dt}
+  }
+ }
+
+ var prevPlayerPos=null;
+ function collidePlayerLoot(dt,now){
+  var p=opts.getPlayer();
+  var pvx=0,pvz=0;
+  if(prevPlayerPos&&dt>0){pvx=(p.x-prevPlayerPos.x)/dt;pvz=(p.z-prevPlayerPos.z)/dt}
+  prevPlayerPos={x:p.x,z:p.z};
+  var pSpeed=Math.hypot(pvx,pvz);
+  if(pSpeed>6){pvx*=6/pSpeed;pvz*=6/pSpeed;pSpeed=6}
+  for(var item of opts.loot){
+   if(item.taken||item.thrown||item.hooked||item.sunk)continue;
+   var dx=item.x-p.x,dz=item.z-p.z,dist=Math.hypot(dx,dz),rr=(item.r||0.5)+0.42;
+   var inWater=item.restKind==="water"||(!item.restKind&&groundY(item.x,item.z,now).water);
+   if(!inWater)continue; // на земле лут не толкается и не выталкивает игрока: на него наступают
+   if(!item.pushVel)item.pushVel={x:0,z:0};
+   if(dist<rr&&p.y<item.g.position.y+0.75){
+    var nx=dist>0.001?dx/dist:1,nz=dist>0.001?dz/dist:0;
+    // тело вытесняет предмет: он не может остаться внутри игрока
+    item.x=p.x+nx*rr;item.z=p.z+nz*rr;
+    // и получает скорость игрока: в воде предметы лёгкие, вес влияет слабо
+    var k=0.92/(1+Math.log(1+(item.weight||2))*0.22);
+    item.pushVel.x=pvx*k+nx*0.55*k;
+    item.pushVel.z=pvz*k+nz*0.55*k;
+    if(pSpeed>0.6&&Math.random()<dt*4)splash(item.x,item.g.position.y,item.z,0.8);
+   }
+   var sp=Math.hypot(item.pushVel.x,item.pushVel.z);
+   if(sp>0.005){
+    item.x+=item.pushVel.x*dt;item.z+=item.pushVel.z*dt;
+    var damp=Math.exp(-dt*0.55); // долгая инерция
+    item.pushVel.x*=damp;item.pushVel.z*=damp;
+    if(!groundY(item.x,item.z,now).water){ // берег: откатываемся назад и останавливаемся
+     item.x-=item.pushVel.x*dt*2;item.z-=item.pushVel.z*dt*2;
+     item.pushVel.x=0;item.pushVel.z=0;
+    }
+    item.g.position.x=item.x;item.g.position.z=item.z;
+   }
+  }
+ }
+ function update(){
+  var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
+  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();
+  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
+  recoil*=Math.exp(-dt*7);
+  var facing=window.__rifFacing||0;
+  if(state==="idle"){
+   _d.set(Math.sin(facing),-0.18,Math.cos(facing)).normalize();
+   var mz=updateHandle(hand,_d,-0.15);
+   hookPos.copy(mz);hookGroup.position.copy(hookPos);
+   hookGroup.lookAt(_m.copy(mz).add(_d));
+   drawRope(mz,hookTop(_a),false,{});
+   reelCoil.forEach(function(r){r.visible=true});
+   if(window.__rifHook&&nowMs>syncUntil)window.__rifHook=null;
+  }else if(state==="windup"&&target){
+   faceTo(target.x,target.z,600);
+   timer+=dt/0.16;var wt=Math.min(timer,1);
+   _d.set(target.x-p.x,0,target.z-p.z).normalize();
+   var mz2=updateHandle(hand,_d,0.12*Math.sin(wt*Math.PI));
+   hookPos.copy(mz2);hookGroup.position.copy(hookPos);
+   hookGroup.lookAt(_m.set(target.x,target.g.position.y+0.3,target.z));
+   drawRope(mz2,hookTop(_a),false,{});
+   if(wt>=1){state="throw";timer=0;fromPos.copy(mz2);recoil=0.16;sfxShot()}
+  }else if(state==="throw"&&target){
+   faceTo(target.x,target.z,600);
+   timer+=dt/throwDur;var tt=Math.min(timer,1);
+   _d.set(target.x-p.x,0,target.z-p.z).normalize();
+   var mz3=updateHandle(hand,_d,0.05);
+   _a.set(target.x,target.g.position.y+0.32,target.z);
+   hookPos.lerpVectors(fromPos,_a,tt); // выстрел: почти прямая, лёгкая дуга
+   hookPos.y+=Math.sin(tt*Math.PI)*0.18;
    hookGroup.position.copy(hookPos);
-   hookGroup.rotation.set(0.6,0,0.4);
-   drawRope(hand,hookPos,true);
+   hookGroup.lookAt(_m.copy(_a).add(_d));
+   hookGroup.rotation.z+=Math.sin(now*20+seed)*0.08;
+   var out=fromPos.distanceTo(hookPos);
+   reelCoil.forEach(function(r,i){r.visible=out<HOOK_RANGE*(0.2+i*0.27)});
+   drawRope(mz3,hookTop(_b),true,{sag:0.06*(1-tt),wave:0.05*(1-tt),waveFreq:16,waveTurns:3,time:now});
+   setSync("pull",target);
+   if(tt>=1){state="pull";pullPhase=0;recoil=0.08;dragAcc=0;
+    var catchWater=groundY(target.x,target.z,now).water;
+    sfxCatch(target,catchWater);
+    if(catchWater)splash(target.x,target.g.position.y,target.z,1.6)}
+  }else if(state==="pull"&&target){
+   faceTo(target.x,target.z,600);
+   pullPhase+=dt*3.4;
+   var pulse=0.35+Math.max(0,Math.sin(pullPhase))*1.15;
+   var dx=p.x-target.x,dz=p.z-target.z,dist=Math.hypot(dx,dz);
+   var step=Math.min(4.6*pulse*dt,dist);
+   if(dist>0.05){target.x+=dx/dist*step;target.z+=dz/dist*step}
+   dragAcc+=step;
+   if(dragAcc>0.38){dragAcc=0;sfxDrag(surfaceY(target.x,target.z,now,target.g.position.y+1).kind,target,step/Math.max(dt,0.001))}
+   target.g.position.x=target.x;target.g.position.z=target.z;
+   var pullSurf=surfaceY(target.x,target.z,now,target.g.position.y+1);
+   var pullY=pullSurf.kind==="water"
+     ?pullSurf.waterY+0.02+(1-(target.buoyancy===undefined?0.8:target.buoyancy))*0.34
+     :pullSurf.y+0.28;
+   target.g.position.y+=(pullY-target.g.position.y)*(1-Math.exp(-dt*10));
+   _d.set(-dx,0,-dz).normalize();
+   var mz4=updateHandle(hand,_d,-0.05+Math.sin(pullPhase)*0.04);
+   // наконечник воткнут в предмет, крюк цепляет сверху
+   hookPos.set(target.x,target.g.position.y+0.34,target.z);
+   hookGroup.position.copy(hookPos);
+   hookGroup.lookAt(_m.set(target.x+(target.x-p.x),target.g.position.y+0.1,target.z+(target.z-p.z)));
+   reelCoil.forEach(function(r,i){r.visible=dist<HOOK_RANGE*(0.2+i*0.27)});
+   drawRope(mz4,hookTop(_a),true,{
+    sag:0.03+0.08*(1-pulse/1.5),wave:0.02+0.04*Math.max(0,Math.sin(pullPhase)),
+    waveFreq:22,waveTurns:5,time:now});
    setSync("pull",target);
    if(dist<1.05)finishPull();
   }
