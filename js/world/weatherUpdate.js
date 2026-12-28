@@ -1,0 +1,1 @@
+function buildWeatherUpdate(vX,A8,lJ,UW,M8,u0,getY){return (k)=>{for(let R of vX)if(R.position.x+=k*(A8.current==="rain"?1.6:0.55),R.position.x>60)R.position.x=-60;if(lJ.visible){lJ.position.set(getY().x,0,getY().z);let R=UW.attributes.position;for(let B=0;B<M8.rainCount;B++){let r=R.getY(B)-k*17;if(r<0)r=24+u0()*3;R.setY(B,r)}R.needsUpdate=!0}}}
