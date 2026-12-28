@@ -1,0 +1,3 @@
+function netSend(net,msg){if(net.ws&&net.ws.readyState===WebSocket.OPEN)try{net.ws.send(JSON.stringify(msg))}catch{}}
+async function wakeNetServer(url){try{let k=new AbortController,C=window.setTimeout(()=>k.abort(),65000);try{await fetch(url,{signal:k.signal})}finally{window.clearTimeout(C)}}catch{}}
+function openNetSocket(url,handlers){let ws=new WebSocket(url),opened=!1,timer=window.setTimeout(()=>{if(!opened)try{ws.close()}catch{}},20000);ws.onopen=()=>{opened=!0,window.clearTimeout(timer),handlers.onOpen()};ws.onmessage=(m)=>{try{handlers.onMessage(JSON.parse(String(m.data)))}catch{}};ws.onerror=()=>{if(!opened)window.clearTimeout(timer);handlers.onError()};ws.onclose=()=>{window.clearTimeout(timer),handlers.onClose()};return ws}
