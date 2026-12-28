@@ -1,0 +1,1 @@
+async function Ck(Q,$){let J=await fetch("actions",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:Q,args:$})}),E=await J.json().catch(()=>null);if(!J.ok||E?.error)throw Error(E?.error||`records request failed: ${J.status}`);return E?.data}

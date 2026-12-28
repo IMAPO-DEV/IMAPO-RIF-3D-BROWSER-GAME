@@ -1,0 +1,1 @@
+var MA="https://imapo-rif-3d-browser-game-server.onrender.com",FA=MA+"/health",VA="wss://imapo-rif-3d-browser-game-server.onrender.com/rif",NQ={phase:"idle",code:null,isHost:!1,players:[],myId:null,error:null,notice:null};
