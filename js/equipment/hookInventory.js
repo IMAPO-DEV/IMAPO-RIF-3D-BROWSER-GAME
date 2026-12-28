@@ -1,21 +1,21 @@
 
 // Крюк с верёвкой + единый инвентарь (быстрые слоты и рюкзак).
-var HOOK_RANGE=14;
+var HOOK_RANGE=14,HOOK_DEPTH=2; // крюк достаёт лут до 2 м под поверхностью
 var ITEM_DEFS={
- log:{name:"Бревно",icon:"🪵",tool:false,weight:8,buoyancy:0.55},
+ log:{name:"Бревно",icon:"🪵",tool:false,weight:8,buoyancy:0.35},
  bottle:{name:"Бутылка",icon:"🍾",tool:false,weight:1,buoyancy:0.35},
- crate:{name:"Ящик",icon:"📦",tool:false,weight:6,buoyancy:0.7},
- barrel:{name:"Бочка",icon:"🛢️",tool:false,weight:25,buoyancy:0.8},
- plank:{name:"Доска",icon:"🪵",tool:false,weight:4,buoyancy:0.5},
+ crate:{name:"Ящик",icon:"📦",tool:false,weight:6,buoyancy:0.45},
+ barrel:{name:"Бочка",icon:"🛢️",tool:false,weight:25,buoyancy:0.5},
+ plank:{name:"Доска",icon:"🪵",tool:false,weight:4,buoyancy:0.35},
  plastic:{name:"Пластик",icon:"🧴",tool:false,weight:0.3,buoyancy:0.25},
- glass:{name:"Стекло",icon:"🫙",tool:false,weight:1.2,buoyancy:1.4},
- rope:{name:"Верёвка",icon:"🪢",tool:false,weight:2,buoyancy:0.9},
- fish:{name:"Рыба",icon:"🐟",tool:false,weight:1,buoyancy:0.95},
- apple:{name:"Яблоко",icon:"🍎",tool:false,weight:0.2,buoyancy:0.8},
- water:{name:"Вода",icon:"💧",tool:false,weight:5,buoyancy:1.02},
- axe:{name:"Топор",icon:"🪓",tool:true,weight:3,buoyancy:2.5},
- hammer:{name:"Молоток",icon:"🔨",tool:true,weight:2,buoyancy:2.2},
- hook:{name:"Крюк",icon:"🪝",tool:true,weight:1,buoyancy:2}
+ glass:{name:"Стекло",icon:"🫙",tool:false,weight:1.2,buoyancy:0.8},
+ rope:{name:"Верёвка",icon:"🪢",tool:false,weight:2,buoyancy:0.6},
+ fish:{name:"Рыба",icon:"🐟",tool:false,weight:1,buoyancy:0.7},
+ apple:{name:"Яблоко",icon:"🍎",tool:false,weight:0.2,buoyancy:0.55},
+ water:{name:"Вода",icon:"💧",tool:false,weight:5,buoyancy:0.85},
+ axe:{name:"Топор",icon:"🪓",tool:true,weight:3,buoyancy:0.85},
+ hammer:{name:"Молоток",icon:"🔨",tool:true,weight:2,buoyancy:0.85},
+ hook:{name:"Крюк",icon:"🪝",tool:true,weight:1,buoyancy:0.8}
 };
 function itemDef(type){return ITEM_DEFS[type]||{name:type,icon:"❔",tool:false,weight:2,buoyancy:0.8}}
 function stackMax(type){return itemDef(type).tool?1:99}
@@ -242,7 +242,7 @@ function buildHookInventory(opts){
   syncUntil=performance.now()+1200;
  }
  function throwAt(item){
-  state="windup";target=item;timer=0;item.hooked=true;item.restY=null;item.restKind=null;
+  state="windup";target=item;timer=0;item.hooked=true;item.thrown=false;item.sunk=false;item.inWater=false;if(window.__rifPhysics)window.__rifPhysics.deactivate(item);item.restY=null;item.restKind=null;
   seed=Math.random()*100;
   var p=opts.getPlayer(),dist=Math.hypot(item.x-p.x,item.z-p.z);
   throwDur=0.22+dist*0.02;faceTo(item.x,item.z,2500);
@@ -263,7 +263,7 @@ function buildHookInventory(opts){
    item.taken=false;item.g.visible=true;
    setSync("drop",item);showHint("Инвентарь полон — предмет выброшен рядом");
   }else{
-   item.count=0;item.taken=true;item.g.visible=false;
+   item.count=0;item.taken=true;item.g.visible=false;sfxPickup(item);
    setSync("done",item);
    showHint(itemDef(item.type).icon+" "+itemDef(item.type).name+" в инвентаре");
   }
@@ -271,18 +271,24 @@ function buildHookInventory(opts){
  opts.dom.addEventListener("pointerdown",function(ev){
   if(ev.button!==0||state!=="idle"||opts.isPaused())return;
   var rect=opts.dom.getBoundingClientRect(),p=opts.getPlayer();
-  var best=null,bestScore=1e9;
+  var best=null,bestScore=1e9,deep=null,deepScore=1e9,deepM=0,nowS=performance.now()/1000;
   for(var item of opts.loot){
-   if(item.taken||item.hooked||item.thrown||item.sunk)continue;
+   if(item.taken||item.hooked)continue;
+   var grC=groundY(item.x,item.z,nowS);
+   var depthC=grC.water?grC.waterY-item.g.position.y:-1; // глубина центра под поверхностью
+   // летящий над водой не ловим; в воде ловим и брошенный, и утонувший, пока не глубже HOOK_DEPTH
+   if(item.thrown&&depthC<-0.35)continue;
    _a.set(item.x,item.g.position.y+0.25,item.z).project(opts.camera);
    if(_a.z>1)continue;
    var sx=rect.left+(_a.x*0.5+0.5)*rect.width,sy=rect.top+(-_a.y*0.5+0.5)*rect.height;
    var dist=Math.hypot(item.x-p.x,item.z-p.z);
-   var radius=Math.max(26,900*(item.r+0.35)/Math.max(dist,1));
+   var radius=Math.max(depthC>0?42:26,900*((item.r||0.5)+0.35)/Math.max(dist,1));
    var d=Math.hypot(ev.clientX-sx,ev.clientY-sy);
-   if(d<radius&&d<bestScore){bestScore=d;best=item}
+   if(d>=radius)continue;
+   if(depthC>HOOK_DEPTH){if(d<deepScore){deepScore=d;deep=item;deepM=depthC}continue}
+   if(d<bestScore){bestScore=d;best=item}
   }
-  if(!best)return;
+  if(!best){if(deep)showHint("Слишком глубоко: "+deepM.toFixed(1)+" м, крюк достаёт до "+HOOK_DEPTH+" м");return}
   var dist2=Math.hypot(best.x-p.x,best.z-p.z);
   if(dist2>HOOK_RANGE){showHint("Не хватает верёвки: "+dist2.toFixed(0)+" м из "+HOOK_RANGE);return}
   throwAt(best);
@@ -340,7 +346,8 @@ function buildHookInventory(opts){
   item.vel={x:(tgt.x-p.x)/flight,y:(gy-startY+0.5*GRAV*flight*flight)/flight,z:(tgt.z-p.z)/flight};
   var spinK=2.2/Math.sqrt(item.weight||2);
   item.spin={x:(Math.random()-0.5)*11*spinK,y:(Math.random()-0.5)*7*spinK,z:(Math.random()-0.5)*11*spinK};
-  item.bounces=0;
+  item.bounces=0;item.wasInWater=false;item.physSettled=false;
+  if(physReady())window.__rifPhysics.launch(item);
   setSync("throw",item,{vx:item.vel.x,vy:item.vel.y,vz:item.vel.z,y:startY});
   showHint(itemDef(s.type).icon+" брошено");
  }
@@ -381,33 +388,39 @@ function buildHookInventory(opts){
  }
 
  // ---------- звуки крюка ----------
- function audio(){return opts.getAudio?opts.getAudio():null}
+ function audio(){var a=opts.getAudio?opts.getAudio():null;if(a&&a.ctx&&a.ctx.state==="suspended")a.ctx.resume();return a}
  function sfxShot(){
   var a=audio();if(!a||!a.ctx)return;
-  a.burst({buf:a.whiteBuf,type:"bandpass",freq:3200,freqEnd:900,q:2.2,dur:0.22,gain:0.16,attack:0.005});
-  a.burst({buf:a.pinkBuf,type:"highpass",freq:1800,q:0.7,dur:0.1,gain:0.1,attack:0.003});
-  a.tone({freq:240,freqEnd:90,dur:0.09,gain:0.08,type:"triangle"});
+  a.burst({buf:a.whiteBuf,type:"bandpass",freq:3200,freqEnd:900,q:2.2,dur:0.22,gain:0.3,attack:0.005,pan:0});
+  a.burst({buf:a.pinkBuf,type:"highpass",freq:1800,q:0.7,dur:0.1,gain:0.18,attack:0.003,pan:0});
+  a.tone({freq:240,freqEnd:90,dur:0.09,gain:0.08,type:"triangle",pan:0});
+ }
+ function sfxPickup(item){
+  var a=audio();if(!a||!a.ctx)return;
+  a.tone({freq:175,freqEnd:88,dur:0.14,gain:0.2,type:"triangle",pan:0});
+  a.burst({buf:a.pinkBuf,type:"lowpass",freq:520,q:0.7,dur:0.11,gain:0.16,attack:0.004,pan:0});
+  a.tone({freq:320,freqEnd:210,dur:0.07,gain:0.05,type:"sine",pan:0});
  }
  function sfxCatch(item,inWater){
   var a=audio();if(!a||!a.ctx)return;
   var w=item.weight||2;
-  a.tone({freq:1900+Math.random()*500,freqEnd:1100,dur:0.14,gain:0.05,type:"square",filterFreq:2600});
-  a.tone({freq:150-Math.min(w,20)*3,freqEnd:70,dur:0.16,gain:0.1+Math.min(w,25)*0.004,type:"sine"});
-  a.burst({buf:a.pinkBuf,type:"lowpass",freq:700,q:0.6,dur:0.12,gain:0.12,attack:0.004});
+  a.tone({freq:1900+Math.random()*500,freqEnd:1100,dur:0.14,gain:0.05,type:"square",filterFreq:2600,pan:0});
+  a.tone({freq:150-Math.min(w,20)*3,freqEnd:70,dur:0.16,gain:0.1+Math.min(w,25)*0.004,type:"sine",pan:0});
+  a.burst({buf:a.pinkBuf,type:"lowpass",freq:700,q:0.6,dur:0.12,gain:0.12,attack:0.004,pan:0});
   if(inWater)a.splash(0,0.7);
  }
  var dragAcc=0;
  function sfxDrag(kind,item,speed){
   var a=audio();if(!a||!a.ctx)return;
-  var w=item.weight||2,g=Math.min(0.22,0.05+speed*0.03+w*0.004);
+  var w=item.weight||2;if(!isFinite(speed))speed=1;var g=Math.min(0.22,0.05+speed*0.03+w*0.004);
   if(kind==="water"){
-   a.burst({buf:a.pinkBuf,type:"bandpass",freq:750+Math.random()*250,freqEnd:420,q:0.8,dur:0.28,gain:g,attack:0.05,bus:a.ambBus});
+   a.burst({buf:a.pinkBuf,type:"bandpass",freq:750+Math.random()*250,freqEnd:420,q:0.8,dur:0.28,gain:g,attack:0.05,bus:a.ambBus,pan:0});
   }else if(kind==="raft"){
-   a.burst({buf:a.pinkBuf,type:"lowpass",freq:520,q:1.2,dur:0.16,gain:g,attack:0.01});
-   a.tone({freq:110+Math.random()*30,freqEnd:75,dur:0.12,gain:g*0.5,type:"triangle"});
+   a.burst({buf:a.pinkBuf,type:"lowpass",freq:520,q:1.2,dur:0.16,gain:g,attack:0.01,pan:0});
+   a.tone({freq:110+Math.random()*30,freqEnd:75,dur:0.12,gain:g*0.5,type:"triangle",pan:0});
   }else{ // земля: песок/трава/камень одним шершавым скрежетом
-   a.burst({buf:a.whiteBuf,type:"bandpass",freq:1400+Math.random()*700,q:0.7,dur:0.2,gain:g*0.8,attack:0.03});
-   a.burst({buf:a.pinkBuf,type:"lowpass",freq:600,q:0.5,dur:0.18,gain:g*0.7,attack:0.02});
+   a.burst({buf:a.whiteBuf,type:"bandpass",freq:1400+Math.random()*700,q:0.7,dur:0.2,gain:g*0.8,attack:0.03,pan:0});
+   a.burst({buf:a.pinkBuf,type:"lowpass",freq:600,q:0.5,dur:0.18,gain:g*0.7,attack:0.02,pan:0});
   }
  }
  // поверхность с учётом плота и коллайдеров (камни, деревья, постройки на плоту)
@@ -459,13 +472,55 @@ function buildHookInventory(opts){
   item.restKind=kind;item.restY=kind==="raft"?y-(opts.getRaft?opts.getRaft().y:0)
    :kind==="water"?0.02+(1-(item.buoyancy===undefined?0.8:item.buoyancy))*0.34:y;
   item.restRot={x:g.rotation.x,y:g.rotation.y,z:g.rotation.z};
-  item.baseRotY=g.rotation.y;
+  item.baseRotY=g.rotation.y;item.smoothY=g.position.y;
   setSync("drop",item);
  }
  function flatTarget(a){return Math.round(a/Math.PI)*Math.PI}
  function updateThrown(dt,now){
   updateSplash(dt);
+  if(physReady()){
+   for(var li of opts.loot){
+    if(li.thrown&&li.thrownByMe&&!li.physLocal&&li.vel&&li.spin){
+     li.physSettled=false;window.__rifPhysics.launch(li);
+    }
+   }
+   window.__rifPhysics.step(dt,{
+    raft:opts.getRaft?opts.getRaft():null,
+    groundAt:function(x,z){return groundY(x,z,now)}
+   },opts.loot);
+   for(var pi of opts.loot){
+    if(!pi.physLocal||pi.taken)continue;
+    var pb=pi.physBody;if(!pb)continue;
+    var lv=pb.linvel(),av=pb.angvel();
+    var slow=Math.hypot(lv.x,lv.y,lv.z)<0.14&&Math.hypot(av.x,av.y,av.z)<0.35;
+    var grP=groundY(pi.x,pi.z,now);
+    if(pi.thrown&&grP.water&&!pi.wasInWater){pi.wasInWater=true;
+     splash(pi.x,grP.waterY+0.05,pi.z,1.4)}
+    var submerged=(pi.buoyancy||0.8)<1&&pi.g.position.y<grP.waterY-0.12&&grP.land<grP.waterY+0.05;
+    if(submerged){pi.physRestT=0;pb.wakeUp()}
+    else if(slow||pb.isSleeping()){
+     pi.physRestT=(pi.physRestT||0)+dt;
+     if(pi.physRestT>0.45){
+      var surfP=surfaceY(pi.x,pi.z,now,pi.g.position.y+1);
+      var kindP=grP.water?"water":surfP.kind;
+      if((pi.buoyancy||0.8)>=1&&grP.water){pi.sunk=true;kindP="sunk";
+       showHint(itemDef(pi.type).icon+" утонуло")}
+      // движок остаётся хозяином позиции: тело не отключаем,
+      // старую фиксацию покоя не применяем, только помечаем для сети
+      pi.wasInWater=false;
+      if(!pi.physSettled){
+       pi.physSettled=true;pi.thrown=false;pi.thrownByMe=false;
+       pi.restKind="phys";pi.restY=pi.g.position.y;
+       pi.restRot={x:pi.g.rotation.x,y:pi.g.rotation.y,z:pi.g.rotation.z};
+       if(kindP==="sunk")pi.sunk=true;
+       setSync("drop",pi);
+      }
+     }
+    }else pi.physRestT=0;
+   }
+  }
   for(var item of opts.loot){
+   if(item.physLocal)continue;
    if(!item.thrown||item.taken)continue;
    var g=item.g,w=item.weight||2,buoy=item.buoyancy===undefined?0.8:item.buoyancy;
    if(item.settling){ // опрокидывание на твёрдой поверхности: момент силы к плоской позе
@@ -578,6 +633,16 @@ function buildHookInventory(opts){
    var dx=item.x-p.x,dz=item.z-p.z,dist=Math.hypot(dx,dz),rr=(item.r||0.5)+0.42;
    var inWater=item.restKind==="water"||(!item.restKind&&groundY(item.x,item.z,now).water);
    if(!inWater)continue; // на земле лут не толкается и не выталкивает игрока: на него наступают
+   if(physReady()&&dist<rr&&p.y<item.g.position.y+0.75&&pSpeed>0.3){
+    var nx2=dist>0.001?dx/dist:1,nz2=dist>0.001?dz/dist:0;
+    var kk2=0.95/(1+Math.log(1+(item.weight||2))*0.2);
+    if(window.__rifPhysics.activate(item,pvx*kk2+nx2*0.5,pvz*kk2+nz2*0.5)){
+     item.thrown=false;item.restKind="water";item.physSettled=false;
+     if(Math.random()<0.5)splash(item.x,item.g.position.y,item.z,0.8);
+     continue;
+    }
+   }
+   if(item.physLocal)continue;
    if(!item.pushVel)item.pushVel={x:0,z:0};
    if(dist<rr&&p.y<item.g.position.y+0.75){
     var nx=dist>0.001?dx/dist:1,nz=dist>0.001?dz/dist:0;
@@ -601,6 +666,20 @@ function buildHookInventory(opts){
     item.g.position.x=item.x;item.g.position.z=item.z;
    }
   }
+ }
+ var physInited=false,physScriptTried=false;
+ function physReady(){
+  if(!window.__rifPhysics&&!physScriptTried){
+   physScriptTried=true;
+   var sc=document.createElement("script");
+   sc.src="./js/physics/rapierLoot.js";
+   sc.onerror=function(){console.warn("[RIF] не найден js/physics/rapierLoot.js")};
+   document.head.appendChild(sc);
+  }
+  var P=window.__rifPhysics;
+  if(!P||P.failed||!(opts.isHost?opts.isHost():true))return false;
+  if(!physInited){physInited=true;P.init({heightAt:typeof G8==="function"?G8:null,colliders:opts.colliders})}
+  return P.ready;
  }
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;

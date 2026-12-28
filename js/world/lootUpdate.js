@@ -12,6 +12,7 @@ function buildLootUpdate(S,SZ,getO7,m7,getIk,b,getNQ,getY){return (C,I,L,z8,W6,V
    r=getO7().hostTime;
   }
   if(R.g.visible=!R.taken,R.taken)return;
+  if(R.physLocal)return; // позицией владеет Rapier, коррекция покоя отключена
   if(R.thrown)return; // полётом управляет физика броска / снапшот
   if(R.hooked)return; // высотой при подтягивании управляет гарпун
   let restY=R.restKind==="water"?m7(R.x,R.z,r,L)*0.9-0.05+(typeof R.restY==="number"?R.restY:0.28)
