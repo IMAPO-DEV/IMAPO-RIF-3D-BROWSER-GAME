@@ -1,3 +1,21 @@
+V0.7
+
+- Добавлен крюк
+- Добавлен вес и плавучесть для всего лута
+- Разработан инвентарь
+- Разработана система выбрасывания лута
+- Разработана система толкания лута телом при плавании
+- Добавлена симуляция правильного позиционирования предметов на земле и воде после выбрасывания
+
+<img width="1892" height="901" alt="image" src="https://github.com/user-attachments/assets/7128a6cb-6391-4991-a260-f84157fafdea" />
+
+<img width="1127" height="504" alt="image" src="https://github.com/user-attachments/assets/5ad7fabd-88e4-4347-8894-8f94b498678a" />
+
+<img width="980" height="713" alt="image" src="https://github.com/user-attachments/assets/c48fae19-5d2b-456c-9d7c-b62f70a60106" />
+
+
+
+
 V0.6
 
 58 файлов всего, из них 55 JS, плюс `index.html`, CSS и README. Вот как всё разложилось.
