@@ -1,0 +1,4 @@
+function buildLoot(X8,L8,FX,tU){
+let SZ=[];{let C=new O6,L=new V1(new X9(0.19,0.19,2.4,9),FX);L.rotation.z=Math.PI/2,L.castShadow=!0,C.add(L);let I=new O6,x=new w6({color:2006634,roughness:0.15,transparent:!0,opacity:0.75}),l=new V1(new X9(0.13,0.13,0.55,10),x);l.rotation.z=Math.PI/2.2;let m=new V1(new X9(0.05,0.09,0.3,8),x);m.rotation.z=Math.PI/2.2,m.position.set(0.38,0.1,0),I.add(l,m);let s=new O6,D0=tU(0.8);D0.rotation.set(0.2,0.7,0.12),s.add(D0);let X0=new O6,R0=new V1(new X9(0.34,0.34,0.8,12),L8(9067059,0.95));R0.rotation.z=Math.PI/2,R0.castShadow=!0,X0.add(R0);let b0=[[C,-4.5,-2.5,0.85,0.19,"log-1","log"],[I,3.4,6.5,0.34,0.16,"bottle-1","bottle"],[s,5.2,-5.5,0.66,0.47,"crate-1","crate"],[X0,-3.8,7.5,0.56,0.34,"barrel-1","barrel"]];for(let[x0,n0,h0,O1,A0,i1,S1]of b0)x0.position.set(n0,0,h0),X8.add(x0),SZ.push({g:x0,x:n0,z:h0,ph:u0()*6,r:O1,top:A0,id:i1,type:S1,baseRotY:0,taken:!1})}
+return SZ;
+}
