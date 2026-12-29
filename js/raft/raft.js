@@ -16,10 +16,31 @@ function raftContainsLocal(lx,lz,margin){
 window.__rifRaftTiles=raftTiles;
 window.__rifTileSize=RAFT_TILE;
 window.__rifRaftContainsLocal=raftContainsLocal;
-window.__rifLanternLocal={x:1.5*RAFT_TILE+0.45,z:-0.5*RAFT_TILE-0.45};
-var lanternPivot=null,lanternState={ax:0.06,az:0,vx:0,vz:0,prevVx:0,prevVz:0,prevYaw:null};
+function refreshLanternLocal(){let lt=raftTiles.find(function(x){return x.type==="lantern"});
+ if(lt){let a=(lt.rot||0)*Math.PI/2,ox=0.45,oz=-0.45;
+  window.__rifLanternLocal={x:lt.gx*RAFT_TILE+ox*Math.cos(a)+oz*Math.sin(a),z:lt.gz*RAFT_TILE-ox*Math.sin(a)+oz*Math.cos(a)}}
+ else window.__rifLanternLocal=null}
+refreshLanternLocal();
+var raftGroupRef=null,raftBuildArgs=null;
+window.__rifSetRaftTiles=function(tiles){
+ if(!Array.isArray(tiles)||!tiles.length)return false;
+ let clean=tiles.filter(function(x){return x&&isFinite(x.gx)&&isFinite(x.gz)}).map(function(x){
+  return{gx:x.gx,gz:x.gz,type:x.type==="lantern"?"lantern":"planks",level:x.level||1,rot:((x.rot||0)%4+4)%4}});
+ if(!clean.length)return false;
+ let sig=function(a){return a.map(function(x){return x.gx+","+x.gz+","+x.type}).sort().join(";")};
+ if(sig(clean)===sig(raftTiles))return true;
+ raftTiles.length=0;for(let x of clean)raftTiles.push(x);
+ refreshLanternLocal();
+ if(raftGroupRef&&raftBuildArgs){
+  while(raftGroupRef.children.length){let ch=raftGroupRef.children[0];raftGroupRef.remove(ch);
+   if(ch.traverse)ch.traverse(function(o){if(o.geometry&&o.geometry.dispose)o.geometry.dispose()})}
+  buildRaftTiles(raftGroupRef,...raftBuildArgs);
+ }
+ return true;
+};
+var lanternPivot=null,lanternPivots=[],lanternState={ax:0.06,az:0,vx:0,vz:0,prevVx:0,prevVz:0,prevYaw:null};
 function updateLantern(dt,time,raftGroup){
- if(!lanternPivot)return;
+ if(!lanternPivots.length)return;
  dt=Math.min(Math.max(dt||0.016,0.001),0.05);
  let vel=window.__rifRaftVel||{x:0,z:0,yaw:raftGroup?raftGroup.rotation.y:0};
  let yaw=raftGroup?raftGroup.rotation.y:(vel.yaw||0);
@@ -43,12 +64,20 @@ function updateLantern(dt,time,raftGroup){
  lanternState.vz+=(forceZ-lanternState.vz*0.55)*dt;
  lanternState.ax=Math.max(-0.65,Math.min(0.65,lanternState.ax+lanternState.vx*dt));
  lanternState.az=Math.max(-0.65,Math.min(0.65,lanternState.az+lanternState.vz*dt));
- lanternPivot.rotation.x=lanternState.ax;
- lanternPivot.rotation.z=lanternState.az;
- if(eU){let flicker=0.92+0.08*Math.sin(time*11)+0.05*Math.sin(time*23+1);eU.intensity=1.6*flicker}
+ for(let lp2 of lanternPivots){lp2.pivot.rotation.x=lanternState.ax;lp2.pivot.rotation.z=lanternState.az;
+  if(lp2.light){let flicker=0.92+0.08*Math.sin(time*11+lp2.phase)+0.05*Math.sin(time*23+1+lp2.phase);lp2.light.intensity=1.6*flicker}}
 }
 function vB(p8,vJ,L8,FX,BZ,AB,w1,N8,tU){
  let k=new O6;k.position.copy(p8);k.rotation.order="YXZ";k.rotation.y=vJ;
+ raftGroupRef=k;raftBuildArgs=[L8,FX,BZ,AB,w1,N8,tU];
+ buildRaftTiles(k,L8,FX,BZ,AB,w1,N8,tU);
+ return k;
+}
+var raftLightPool=[];
+function buildRaftTiles(k,L8,FX,BZ,AB,w1,N8,tU){
+ lanternPivots=[];lanternPivot=null;eU=null;
+ while(raftLightPool.length<4){let pl=new KX(16757854,0,18,1.2);raftLightPool.push(pl)}
+ for(let pl of raftLightPool){pl.intensity=0;pl.position.set(0,-10,0);k.add(pl)}
  let C=[];
  let plankMats=[L8(0x9a6b3f,0.95),L8(0xa97a48,0.95),L8(0x8f6238,0.95),L8(0xb0824f,0.95)];
  let beamMat=L8(0x6e4a2c,0.95),ballastMat=L8(0x7d5a36,1),ropeMat=L8(0xc2a878,1),nailMat=L8(0x3a3a3a,0.6);
@@ -71,19 +100,26 @@ function vB(p8,vJ,L8,FX,BZ,AB,w1,N8,tU){
    C.push({geo:new j9(0.14,0.16,RAFT_TILE-0.04),mat:beamMat,cast:true,receive:true,matrix:w1(ox+bx,0.2,oz)});
  }
  k.add(N8(C));
- // плитка с фонарём: стойка, кронштейн и качающийся фонарь на шарнире
- let lp=window.__rifLanternLocal;
- let post=new V1(new X9(0.045,0.06,2.3,7),BZ);post.position.set(lp.x,1.45,lp.z);post.castShadow=true;k.add(post);
- let base=new V1(new j9(0.3,0.14,0.3),beamMat);base.position.set(lp.x,0.39,lp.z);base.castShadow=true;k.add(base);
- let arm=new V1(new X9(0.032,0.032,0.62,6),BZ);
- arm.position.set(lp.x-0.24,2.55,lp.z+0.1);arm.rotation.z=Math.PI/2.25;arm.rotation.y=0.4;arm.castShadow=true;k.add(arm);
- lanternPivot=new O6;lanternPivot.position.set(lp.x-0.42,2.62,lp.z+0.18);k.add(lanternPivot);
- let chain=new V1(new X9(0.012,0.012,0.3,5),nailMat);chain.position.y=-0.15;lanternPivot.add(chain);
- RX=new w6({color:16767392,emissive:16754237,emissiveIntensity:0.35,transparent:true,opacity:0.92,roughness:0.3});
- let lamp=new V1(new X9(0.13,0.17,0.3,8),RX);lamp.position.y=-0.45;lanternPivot.add(lamp);
- let cap=new V1(new v$(0.21,0.16,8),L8(3947586,0.6));cap.position.y=-0.24;cap.castShadow=true;lanternPivot.add(cap);
- let bottom=new V1(new X9(0.15,0.03,0.15,8),nailMat);bottom.position.y=-0.62;lanternPivot.add(bottom);
- eU=new KX(16757854,1.6,18,1.2);eU.position.y=-0.45;lanternPivot.add(eU);
+ // плитки с фонарями: стойка, кронштейн и качающийся фонарь на шарнире
+ for(let ltile of raftTiles.filter(function(x){return x.type==="lantern"})){
+  let c0=raftTileCenter(ltile),ra=(ltile.rot||0)*Math.PI/2;
+  let rotOff=function(ox,oz){return{x:ox*Math.cos(ra)+oz*Math.sin(ra),z:-ox*Math.sin(ra)+oz*Math.cos(ra)}};
+  let po=rotOff(0.45,-0.45),lp={x:c0.x+po.x,z:c0.z+po.z};
+  let post=new V1(new X9(0.045,0.06,2.3,7),BZ);post.position.set(lp.x,1.45,lp.z);post.castShadow=true;k.add(post);
+  let base=new V1(new j9(0.3,0.14,0.3),beamMat);base.position.set(lp.x,0.39,lp.z);base.castShadow=true;k.add(base);
+  let arm=new V1(new X9(0.032,0.032,0.62,6),BZ);
+  let ao=rotOff(-0.24,0.1);arm.position.set(lp.x+ao.x,2.55,lp.z+ao.z);arm.rotation.z=Math.PI/2.25;arm.rotation.y=0.4+ra;arm.castShadow=true;k.add(arm);
+  let pivot=new O6;let pvo=rotOff(-0.42,0.18);pivot.position.set(lp.x+pvo.x,2.62,lp.z+pvo.z);k.add(pivot);
+  let chain=new V1(new X9(0.012,0.012,0.3,5),nailMat);chain.position.y=-0.15;pivot.add(chain);
+  RX=new w6({color:16767392,emissive:16754237,emissiveIntensity:0.35,transparent:true,opacity:0.92,roughness:0.3});
+  let lamp=new V1(new X9(0.13,0.17,0.3,8),RX);lamp.position.y=-0.45;pivot.add(lamp);
+  let cap=new V1(new v$(0.21,0.16,8),L8(3947586,0.6));cap.position.y=-0.24;cap.castShadow=true;pivot.add(cap);
+  let bottom=new V1(new X9(0.15,0.03,0.15,8),nailMat);bottom.position.y=-0.62;pivot.add(bottom);
+  let light=raftLightPool[lanternPivots.length]||null;
+  if(light){light.intensity=1.6;light.position.set(0,-0.45,0);pivot.add(light)}
+  lanternPivots.push({pivot:pivot,light:light,phase:Math.random()*6});
+  if(!lanternPivot){lanternPivot=pivot;eU=light}
+ }
  return k;
 }
 

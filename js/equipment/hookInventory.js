@@ -16,7 +16,10 @@ var ITEM_DEFS={
  axe:{name:"Топор",icon:"🪓",tool:true,weight:3,buoyancy:0.85},
  hammer:{name:"Молоток",icon:"🔨",tool:true,weight:2,buoyancy:0.85},
  hook:{name:"Крюк",icon:"🪝",tool:true,weight:1,buoyancy:0.8},
- oar:{name:"Весло",icon:"🛶",tool:true,weight:2.5,buoyancy:0.35}
+ oar:{name:"Весло",icon:"🛶",tool:true,weight:2.5,buoyancy:0.35},
+ mallet:{name:"Киянка",icon:"🔨",tool:true,weight:2,buoyancy:0.5},
+ tile:{name:"Плитка плота",icon:"🟫",tool:false,weight:14,buoyancy:0.3},
+ lanternTile:{name:"Плитка с фонарём",icon:"🏮",tool:false,weight:16,buoyancy:0.3}
 };
 function itemDef(type){return ITEM_DEFS[type]||{name:type,icon:"❔",tool:false,weight:2,buoyancy:0.8}}
 function stackMax(type){return itemDef(type).tool?1:99}
@@ -44,7 +47,7 @@ function buildHookInventory(opts){
  }
  function updateLanternCollider(){
   if(!lanternCollider||!opts.getRaft)return;
-  var r=opts.getRaft(),lp=window.__rifLanternLocal||{x:2.65,z:-1.18};
+  var r=opts.getRaft(),lp=window.__rifLanternLocal;if(!lp){lanternCollider.x=1e6;lanternCollider.z=1e6;return}
   var cs=Math.cos(r.ry||0),sn=Math.sin(r.ry||0);
   lanternCollider.x=r.x+lp.x*cs+lp.z*sn;
   lanternCollider.z=r.z-lp.x*sn+lp.z*cs;
@@ -53,7 +56,7 @@ function buildHookInventory(opts){
  // opts: scene, camera, dom, loot, getPlayer, getHand, isPaused
  for(var li of opts.loot){var ld=itemDef(li.type);li.weight=ld.weight;li.buoyancy=ld.buoyancy;
   if(li.baseRotY===undefined)li.baseRotY=li.g.rotation.y}
- var hot=[{type:"oar",count:1},null,null,null,null]; // весло для теста плавания       // слоты 1..5, слот 6 = рюкзак
+ var hot=[{type:"oar",count:1},{type:"mallet",count:1},{type:"tile",count:10},{type:"lanternTile",count:2},null]; // весло для теста плавания       // слоты 1..5, слот 6 = рюкзак
  var pack=new Array(16).fill(null);
  var selected=0, packOpen=false;
  var held=null; // {item:{type,count}, from:{area,index}} при разделении/перетаскивании кликом
@@ -314,6 +317,7 @@ function buildHookInventory(opts){
  }
  opts.dom.addEventListener("pointerdown",function(ev){
   if(ev.button!==0&&ev.pointerType==="mouse")return;
+  if(tryBuildPointer(ev))return;
   if(tryStartRow(ev.clientX,ev.clientY))return;
   if(state!=="idle"||opts.isPaused())return;
   var rect=opts.dom.getBoundingClientRect(),p=opts.getPlayer();
@@ -352,6 +356,18 @@ function buildHookInventory(opts){
    main=new V1(new X9(0.026,0.03,1.9,8),woodMat);main.rotation.x=Math.PI/2;
    var blade=new V1(new j9(0.16,0.03,0.62),woodMat);blade.position.z=1.18;blade.castShadow=true;g.add(blade);
    var knob=new V1(new j9(0.14,0.045,0.06),woodMat);knob.position.z=-0.97;g.add(knob);
+  }
+  else if(type==="tile"||type==="lanternTile"){
+   main=new V1(new j9(1.15,0.13,1.15),woodMat);
+   for(var bxi=-1;bxi<=1;bxi+=2){var beam=new V1(new j9(0.13,0.16,1.15),L8mat(0x6e4a2c,0.95));beam.position.set(bxi*0.48,-0.1,0);beam.castShadow=true;g.add(beam)}
+   if(type==="lanternTile"){
+    var pst=new V1(new X9(0.035,0.045,0.85,7),darkMetal);pst.position.set(0.38,0.48,-0.38);pst.castShadow=true;g.add(pst);
+    var lmp=new V1(new X9(0.11,0.14,0.24,8),L8mat(0xffc46b,0.3));lmp.position.set(0.22,0.78,-0.3);g.add(lmp);
+   }
+  }
+  else if(type==="mallet"){
+   main=new V1(new X9(0.03,0.035,0.62,8),woodMat);main.rotation.x=Math.PI/2;
+   var head=new V1(new X9(0.11,0.11,0.3,10),L8mat(0xb0824f,0.9));head.position.z=0.34;head.castShadow=true;g.add(head);
   }
   else if(type==="axe"||type==="hammer"||type==="hook"){main=new V1(new j9(0.08,0.08,0.7),woodMat);main.rotation.x=Math.PI/2}
   else{main=new V1(new j9(0.55,0.55,0.55),L8mat(0xa97c4f,0.95))}
@@ -906,6 +922,303 @@ function buildHookInventory(opts){
    }
   }
  }
+
+ // ---------- строительство и разбор плиток плота ----------
+ var buildPointer=null,buildTarget=null,demolish=null,tileActSeq=0,buildRot=0,rotPressT=1,rotSpinFrom=0,rotSpinTo=0;
+ var ghostMat=new HQ({color:0x51ff7a,transparent:true,opacity:0.45,depthWrite:false,side:2});
+ var tileGhost=new O6();
+ var ghostDeck=new V1(new j9(1.44,0.14,1.44),ghostMat);ghostDeck.renderOrder=21;tileGhost.add(ghostDeck);
+ var ghostPost=new V1(new j9(0.09,2.3,0.09),ghostMat);ghostPost.position.set(0.45,1.15,-0.45);ghostPost.renderOrder=21;tileGhost.add(ghostPost);
+ var ghostArm=new V1(new j9(0.55,0.07,0.07),ghostMat);ghostArm.renderOrder=21;tileGhost.add(ghostArm);
+ var rotDisc=new O6();rotDisc.position.y=0.09;rotDisc.visible=false;tileGhost.add(rotDisc);
+ var rotDiscBase=new V1(new X9(0.37,0.37,0.025,36),new HQ({color:0x14202c,transparent:true,opacity:0.72,depthWrite:false}));
+ rotDiscBase.renderOrder=22;rotDisc.add(rotDiscBase);
+ var rotDiscRing=new V1(new HZ(0.315,0.37,36),new HQ({color:0xffffff,transparent:true,opacity:0.9,depthWrite:false,side:2}));
+ rotDiscRing.rotation.x=-Math.PI/2;rotDiscRing.position.y=0.016;rotDiscRing.renderOrder=23;rotDisc.add(rotDiscRing);
+ var rotArc=new V1(new XZ(0.2,0.038,8,28,4.4),new HQ({color:0xffffff,transparent:true,opacity:0.95,depthWrite:false}));
+ rotArc.rotation.x=Math.PI/2;rotArc.position.y=0.02;rotArc.renderOrder=23;rotDisc.add(rotArc);
+ var rotHead=new O6();rotHead.position.set(-0.062,0.02,-0.19);rotHead.rotation.y=-Math.atan2(-0.31,0.95);rotDisc.add(rotHead);
+ [-0.6,0.6].forEach(function(a){
+  var seg=new V1(new j9(0.15,0.03,0.045),rotArc.material);
+  seg.position.set(-0.055*Math.cos(a),0,0.055*Math.sin(a));seg.rotation.y=a;seg.renderOrder=23;rotHead.add(seg);
+ });
+ tileGhost.visible=false;tileGhost.traverse(function(o){o.raycast=function(){}});opts.scene.add(tileGhost);
+ var malletGroup=new O6();
+ var malletHandle=new V1(new X9(0.03,0.035,0.62,8),woodMat);malletHandle.rotation.x=Math.PI/2;malletHandle.position.z=0.2;malletGroup.add(malletHandle);
+ var malletHead=new V1(new X9(0.11,0.11,0.3,10),L8mat(0xb0824f,0.9));malletHead.position.z=0.52;malletGroup.add(malletHead);
+ malletGroup.traverse(function(o){o.castShadow=true;o.raycast=function(){}});malletGroup.visible=false;opts.scene.add(malletGroup);
+ var demoRingMat=new HQ({color:0xffb400,transparent:true,opacity:0.95,depthWrite:false,side:2});
+ var demoRingBgMat=new HQ({color:0x000000,transparent:true,opacity:0.3,depthWrite:false,side:2});
+ var demoRingBg=new V1(new XZ(0.52,0.055,8,48),demoRingBgMat);
+ demoRingBg.rotation.x=Math.PI/2;demoRingBg.renderOrder=22;demoRingBg.visible=false;
+ demoRingBg.raycast=function(){};opts.scene.add(demoRingBg);
+ var demoRing=new V1(new XZ(0.52,0.06,8,48,0.01),demoRingMat);
+ demoRing.rotation.x=Math.PI/2;demoRing.renderOrder=23;demoRing.visible=false;
+ demoRing.raycast=function(){};opts.scene.add(demoRing);
+ var demoRingStep=-1;
+ function setDemoRing(frac){
+  var step=Math.round(frac*60);
+  if(step===demoRingStep)return;demoRingStep=step;
+  var old=demoRing.geometry;
+  demoRing.geometry=new XZ(0.52,0.06,8,48,Math.max(0.01,frac*Math.PI*2));
+  if(old&&old.dispose)old.dispose();
+ }
+ function activeType(){var s=hot[selected];return s?s.type:null}
+ function tileAt(gx,gz){var tiles=window.__rifRaftTiles||[];for(var i=0;i<tiles.length;i++)if(tiles[i].gx===gx&&tiles[i].gz===gz)return tiles[i];return null}
+ function cellWorld(gx,gz){var r=opts.getRaft(),ts=window.__rifTileSize||1.47;
+  var lx=gx*ts,lz=gz*ts,cs=Math.cos(r.ry||0),sn=Math.sin(r.ry||0);
+  return{x:r.x+lx*cs+lz*sn,z:r.z-lx*sn+lz*cs,y:r.y+0.32,lx:lx,lz:lz}}
+ function computeBuildTarget(){
+  var type=activeType();
+  if(type!=="tile"&&type!=="lanternTile"&&type!=="mallet")return null;
+  if(!buildPointer||!opts.getRaft)return null;
+  var r=opts.getRaft(),pt=screenPointY(buildPointer.x,buildPointer.y,r.y+0.32);
+  if(!pt)return null;
+  var loc=raftLocal(pt);if(!loc)return null;
+  var ts=window.__rifTileSize||1.47;
+  var gx=Math.floor(loc.x/ts)+0.5,gz=Math.floor(loc.z/ts)+0.5;
+  var w=cellWorld(gx,gz),p=opts.getPlayer();
+  var dist=Math.hypot(w.x-p.x,w.z-p.z);
+  var existing=tileAt(gx,gz);
+  if(type==="mallet"){
+   if(!existing||dist>3.6)return null;
+   return{mode:"demolish",gx:gx,gz:gz,tile:existing,world:w,dist:dist};
+  }
+  if(existing||dist>3.6)return null;
+  var adj=tileAt(gx-1,gz)||tileAt(gx+1,gz)||tileAt(gx,gz-1)||tileAt(gx,gz+1);
+  if(!adj)return null;
+  return{mode:"build",gx:gx,gz:gz,type:type==="lanternTile"?"lantern":"planks",rot:type==="lanternTile"?buildRot:0,world:w,dist:dist};
+ }
+ function applyTileAction(act){
+  var tiles=(window.__rifRaftTiles||[]).map(function(x){return{gx:x.gx,gz:x.gz,type:x.type,level:x.level||1,rot:x.rot||0}});
+  if(act.act==="add"){
+   if(tiles.some(function(x){return x.gx===act.gx&&x.gz===act.gz}))return false;
+   if(!tiles.some(function(x){return Math.abs(x.gx-act.gx)+Math.abs(x.gz-act.gz)===1}))return false;
+   tiles.push({gx:act.gx,gz:act.gz,type:act.type==="lantern"?"lantern":"planks",level:1,rot:act.rot||0});
+  }else if(act.act==="remove"){
+   if(tiles.length<=1)return false;
+   var before=tiles.length;
+   tiles=tiles.filter(function(x){return!(x.gx===act.gx&&x.gz===act.gz)});
+   if(tiles.length===before)return false;
+   var seen={},stack=[tiles[0]];seen[tiles[0].gx+","+tiles[0].gz]=1;
+   while(stack.length){var cur=stack.pop();
+    for(var nb of tiles){var key=nb.gx+","+nb.gz;
+     if(!seen[key]&&Math.abs(nb.gx-cur.gx)+Math.abs(nb.gz-cur.gz)===1){seen[key]=1;stack.push(nb)}}}
+   if(Object.keys(seen).length!==tiles.length)return false;
+  }else return false;
+  return window.__rifSetRaftTiles?window.__rifSetRaftTiles(tiles):false;
+ }
+ window.__rifApplyTileAction=applyTileAction;
+ function sendTileAction(act){
+  tileActSeq++;
+  window.__rifTileAction={seq:tileActSeq,act:act.act,gx:act.gx,gz:act.gz,type:act.type||null,rot:act.rot||0,rt:Date.now()};
+ }
+ function sfxThock(){
+  try{
+   var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+   sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
+   if(ctx.state==="suspended")ctx.resume();
+   var dur=0.07,buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate),data=buf.getChannelData(0);
+   for(var i2=0;i2<data.length;i2++)data[i2]=(Math.random()*2-1)*Math.pow(1-i2/data.length,2.2);
+   var noise=ctx.createBufferSource();noise.buffer=buf;
+   var nf=ctx.createBiquadFilter();nf.type="bandpass";nf.frequency.value=1400;nf.Q.value=0.8;
+   var ng=ctx.createGain();ng.gain.setValueAtTime(0.9,now);
+   ng.gain.exponentialRampToValueAtTime(0.001,now+dur);
+   noise.connect(nf);nf.connect(ng);ng.connect(ctx.destination);noise.start(now);
+   var o=ctx.createOscillator(),g=ctx.createGain();
+   o.type="sine";o.frequency.setValueAtTime(150,now);
+   o.frequency.exponentialRampToValueAtTime(55,now+0.12);
+   g.gain.setValueAtTime(0.85,now);
+   g.gain.exponentialRampToValueAtTime(0.001,now+0.16);
+   o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+0.18);
+  }catch(e){}
+ }
+ function sfxInstall(){
+  try{
+   var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+   sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
+   if(ctx.state==="suspended")ctx.resume();
+   // установка: мягкий глухой стук дерева о дерево + скрип верёвок
+   [0,0.09].forEach(function(off,idx){
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type="sine";o.frequency.setValueAtTime(idx?95:120,now+off);
+    o.frequency.exponentialRampToValueAtTime(50,now+off+0.14);
+    g.gain.setValueAtTime(idx?0.35:0.6,now+off);
+    g.gain.exponentialRampToValueAtTime(0.001,now+off+0.18);
+    o.connect(g);g.connect(ctx.destination);o.start(now+off);o.stop(now+off+0.2);
+   });
+   var dur=0.28,buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate),data=buf.getChannelData(0);
+   for(var i2=0;i2<data.length;i2++)data[i2]=(Math.random()*2-1)*Math.sin(i2/data.length*Math.PI);
+   var noise=ctx.createBufferSource();noise.buffer=buf;
+   var nf=ctx.createBiquadFilter();nf.type="bandpass";nf.Q.value=6;
+   nf.frequency.setValueAtTime(700,now);nf.frequency.exponentialRampToValueAtTime(420,now+dur);
+   var ng=ctx.createGain();ng.gain.setValueAtTime(0.12,now);
+   ng.gain.exponentialRampToValueAtTime(0.001,now+dur);
+   noise.connect(nf);nf.connect(ng);ng.connect(ctx.destination);noise.start(now);
+  }catch(e){}
+ }
+ function sfxCrack(){
+  try{
+   var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+   sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
+   if(ctx.state==="suspended")ctx.resume();
+   // хруст ломающегося дерева: серия резких тресков с понижением тона
+   for(var c=0;c<7;c++){
+    var off=c*0.045+Math.random()*0.02,dur=0.05;
+    var buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate),data=buf.getChannelData(0);
+    for(var i2=0;i2<data.length;i2++)data[i2]=(Math.random()*2-1)*Math.pow(1-i2/data.length,1.6);
+    var noise=ctx.createBufferSource();noise.buffer=buf;
+    var nf=ctx.createBiquadFilter();nf.type="bandpass";nf.Q.value=1.2;
+    nf.frequency.value=1800-c*180+Math.random()*400;
+    var ng=ctx.createGain();ng.gain.setValueAtTime(0.7-c*0.06,now+off);
+    ng.gain.exponentialRampToValueAtTime(0.001,now+off+dur);
+    noise.connect(nf);nf.connect(ng);ng.connect(ctx.destination);noise.start(now+off);
+   }
+   var o=ctx.createOscillator(),g=ctx.createGain();
+   o.type="triangle";o.frequency.setValueAtTime(110,now+0.05);
+   o.frequency.exponentialRampToValueAtTime(45,now+0.4);
+   g.gain.setValueAtTime(0.5,now+0.05);
+   g.gain.exponentialRampToValueAtTime(0.001,now+0.45);
+   o.connect(g);g.connect(ctx.destination);o.start(now+0.05);o.stop(now+0.5);
+  }catch(e){}
+ }
+ function sfxClick(){
+  try{
+   var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+   sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
+   if(ctx.state==="suspended")ctx.resume();
+   // клац кнопки: два коротких щелчка, нажатие и отпускание
+   [[0,2600,0.5],[0.045,1800,0.35]].forEach(function(cfg){
+    var dur=0.03,buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate),data=buf.getChannelData(0);
+    for(var i2=0;i2<data.length;i2++)data[i2]=(Math.random()*2-1)*Math.pow(1-i2/data.length,2.2);
+    var noise=ctx.createBufferSource();noise.buffer=buf;
+    var nf=ctx.createBiquadFilter();nf.type="bandpass";nf.Q.value=2.5;nf.frequency.value=cfg[1];
+    var ng=ctx.createGain();ng.gain.setValueAtTime(cfg[2],now+cfg[0]);
+    ng.gain.exponentialRampToValueAtTime(0.001,now+cfg[0]+dur);
+    noise.connect(nf);nf.connect(ng);ng.connect(ctx.destination);noise.start(now+cfg[0]);
+   });
+   var o=ctx.createOscillator(),g=ctx.createGain();
+   o.type="square";o.frequency.setValueAtTime(420,now);
+   o.frequency.exponentialRampToValueAtTime(240,now+0.05);
+   g.gain.setValueAtTime(0.08,now);
+   g.gain.exponentialRampToValueAtTime(0.001,now+0.06);
+   o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+0.07);
+  }catch(e){}
+ }
+ function tryBuildPointer(ev){
+  buildPointer={x:ev.clientX,y:ev.clientY};
+  var tgt=computeBuildTarget();buildTarget=tgt;
+  if(!tgt)return false;
+  if(tgt.mode==="build"){
+   if(activeType()==="lanternTile"){
+    var rr=opts.getRaft(),pt2=screenPointY(ev.clientX,ev.clientY,rr.y+0.32);
+    if(pt2){var loc2=raftLocal(pt2),ts2=window.__rifTileSize||1.47;
+     if(loc2&&Math.hypot(loc2.x-tgt.gx*ts2,loc2.z-tgt.gz*ts2)<0.4){buildRot=(buildRot+1)%4;sfxClick();rotPressT=0;rotSpinFrom=rotDisc.rotation.y;rotSpinTo=rotSpinFrom+Math.PI/2;return true}}
+   }
+   var s=hot[selected];if(!s||s.count<=0)return false;
+   if(applyTileAction({act:"add",gx:tgt.gx,gz:tgt.gz,type:tgt.type,rot:tgt.rot||0})){
+    sendTileAction({act:"add",gx:tgt.gx,gz:tgt.gz,type:tgt.type,rot:tgt.rot||0});
+    s.count--;if(s.count<=0)hot[selected]=null;render();
+    sfxInstall();showHint("Плитка установлена");
+   }
+   return true;
+  }
+  // разбор: удержание
+  if((window.__rifRaftTiles||[]).length<=1){showHint("Последнюю плитку разбирать нельзя");return true}
+  var rest=(window.__rifRaftTiles||[]).filter(function(x){return!(x.gx===tgt.gx&&x.gz===tgt.gz)});
+  var seen2={},stack2=[rest[0]];seen2[rest[0].gx+","+rest[0].gz]=1;
+  while(stack2.length){var cur2=stack2.pop();
+   for(var nb2 of rest){var key2=nb2.gx+","+nb2.gz;
+    if(!seen2[key2]&&Math.abs(nb2.gx-cur2.gx)+Math.abs(nb2.gz-cur2.gz)===1){seen2[key2]=1;stack2.push(nb2)}}}
+  if(Object.keys(seen2).length!==rest.length){showHint("Эта плитка держит остальные, сначала разбери крайние");return true}
+  var p=opts.getPlayer();
+  demolish={gx:tgt.gx,gz:tgt.gz,tileType:tgt.tile.type,t:0,pointerId:ev.pointerId,
+   lockX:p.x,lockZ:p.z,lastStrike:-1};
+  faceTo(tgt.world.x,tgt.world.z,6000);
+  return true;
+ }
+ function cancelDemolish(){demolish=null;demoRing.visible=false;demoRingBg.visible=false;demoRingStep=-1}
+ window.addEventListener("pointerup",function(ev){if(demolish&&ev.pointerId===demolish.pointerId)cancelDemolish()});
+ window.addEventListener("pointercancel",function(ev){if(demolish&&ev.pointerId===demolish.pointerId)cancelDemolish()});
+ opts.dom.addEventListener("pointermove",function(ev){buildPointer={x:ev.clientX,y:ev.clientY}});
+ function finishDemolish(){
+  var d=demolish;cancelDemolish();
+  var w=cellWorld(d.gx,d.gz);
+  if(!applyTileAction({act:"remove",gx:d.gx,gz:d.gz}))return;
+  sendTileAction({act:"remove",gx:d.gx,gz:d.gz});sfxCrack();
+  var itemType=d.tileType==="lantern"?"lanternTile":"tile";
+  var left=addItem(itemType,1);
+  if(left>0){
+   var item=spawnLoot(itemType,w.x,w.z,1);
+   item.g.position.set(w.x,w.y+0.35,w.z);
+   item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+4000;
+   item.vel={x:0,y:0.4,z:0};item.spin={x:0.4,y:0.2,z:0.3};item.bounces=0;item.wasInWater=false;item.physSettled=false;
+   if(physReady())window.__rifPhysics.launch(item);
+   setSync("throw",item,{vx:0,vy:0.4,vz:0,sx:0.4,sy:0.2,sz:0.3,y:w.y+0.35});
+   showHint("Инвентарь полон — плитка осталась лежать");
+  }else showHint(itemDef(itemType).icon+" "+itemDef(itemType).name+" в инвентаре");
+ }
+ function updateBuild(dt,now){
+  var type=activeType(),p=opts.getPlayer();
+  buildTarget=demolish?buildTarget:computeBuildTarget();
+  var showGhost=!!buildTarget&&(type==="tile"||type==="lanternTile"||type==="mallet");
+  tileGhost.visible=showGhost;
+  if(showGhost){
+   var w=buildTarget.world,r=opts.getRaft();
+   tileGhost.position.set(w.x,w.y-0.05,w.z);
+   tileGhost.rotation.set(r.rx||0,r.ry||0,r.rz||0);
+   ghostMat.color.setHex(buildTarget.mode==="demolish"?0xff4444:0x51ff7a);
+   ghostPost.visible=(type==="lanternTile")||(buildTarget.mode==="demolish"&&buildTarget.tile&&buildTarget.tile.type==="lantern");
+   var grot=type==="lanternTile"?buildRot:((buildTarget.tile&&buildTarget.tile.rot)||0);
+   var ga=grot*Math.PI/2,gox=0.45,goz=-0.45;
+   ghostPost.position.set(gox*Math.cos(ga)+goz*Math.sin(ga),1.15,-gox*Math.sin(ga)+goz*Math.cos(ga));
+   ghostArm.visible=ghostPost.visible;
+   var gax=gox-0.24,gaz=goz+0.1;
+   ghostArm.position.set(gax*Math.cos(ga)+gaz*Math.sin(ga),2.5,-gax*Math.sin(ga)+gaz*Math.cos(ga));
+   ghostArm.rotation.y=ga;
+   rotDisc.visible=type==="lanternTile"&&buildTarget.mode==="build";
+   if(rotPressT<1){
+    rotPressT=Math.min(1,rotPressT+dt/0.28);
+    var rp=rotPressT,re2=1-Math.pow(1-rp,3);
+    var dip=Math.sin(rp*Math.PI);
+    rotDisc.scale.set(1-0.16*dip,1,1-0.16*dip);
+    rotDisc.position.y=0.09-0.035*dip;
+    rotDisc.rotation.y=rotSpinFrom+(rotSpinTo-rotSpinFrom)*re2;
+   }
+  }
+  // киянка в левой руке
+  var handL=opts.getHandL?opts.getHandL():null;
+  malletGroup.visible=type==="mallet"&&!!handL;
+  if(malletGroup.visible){
+   malletGroup.position.copy(handL);
+   var f=window.__rifFacing||0;
+   var swing=0;
+   if(demolish){
+    var ph=(demolish.t%0.7)/0.7;
+    if(ph<0.55)swing=-1.15*(1-Math.pow(1-ph/0.55,2));
+    else if(ph<0.65)swing=-1.15+1.5*Math.pow((ph-0.55)/0.1,2);
+    else swing=0.35-0.35*((ph-0.65)/0.35);
+    if(demolish.prevPh!==undefined&&demolish.prevPh<0.65&&ph>=0.65)sfxThock();
+    demolish.prevPh=ph;
+   }
+   malletGroup.rotation.set(-0.35+swing,f,0,"YXZ");
+   if(demolish)faceTo(buildTarget.world.x,buildTarget.world.z,300);
+  }
+  if(demolish){
+   if(type!=="mallet"||opts.isPaused()){cancelDemolish();return}
+   p.x=demolish.lockX;p.z=demolish.lockZ; // движение запрещено на время разбора
+   demolish.t+=dt;
+
+   var w2=cellWorld(demolish.gx,demolish.gz),r2=opts.getRaft();
+   demoRing.visible=true;demoRingBg.visible=true;
+   demoRing.position.set(w2.x,w2.y+0.04,w2.z);
+   demoRingBg.position.set(w2.x,w2.y+0.035,w2.z);
+   demoRing.rotation.set(Math.PI/2+(r2.rx||0),0,r2.rz||0);
+   demoRingBg.rotation.set(Math.PI/2+(r2.rx||0),0,r2.rz||0);
+   setDemoRing(Math.min(1,demolish.t/5));
+   if(demolish.t>=5)finishDemolish();
+  }else{demoRing.visible=false;demoRingBg.visible=false}
+ }
  // ---------- проекция броска при перетаскивании из слота ----------
  var previewDots=[],previewRing=null,dragPreview=null;
  for(var pdi=0;pdi<24;pdi++){
@@ -917,7 +1230,7 @@ function buildHookInventory(opts){
  function hideThrowPreview(){dragPreview=null;previewDots.forEach(function(d){d.visible=false});if(previewRing)previewRing.visible=false}
  function halfHOf(type){
   if(window.__rifPhysics&&window.__rifPhysics.halfH)return window.__rifPhysics.halfH(type);
-  var m={log:0.19,plank:0.06,crate:0.4,barrel:0.34,bottle:0.13,plastic:0.16,glass:0.2,rope:0.12,fish:0.1,apple:0.14,water:0.3,axe:0.06,hammer:0.08,hook:0.05,oar:0.03};
+  var m={log:0.19,plank:0.06,crate:0.4,barrel:0.34,bottle:0.13,plastic:0.16,glass:0.2,rope:0.12,fish:0.1,apple:0.14,water:0.3,axe:0.06,hammer:0.08,hook:0.05,oar:0.03,mallet:0.11,tile:0.08,lanternTile:0.08};
   return m[type]||0.3;
  }
  function showThrowPreview(cx,cy,type){
@@ -1000,7 +1313,7 @@ function buildHookInventory(opts){
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
   var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};
-  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
+  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);updateBuild(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
   if(state==="idle"){

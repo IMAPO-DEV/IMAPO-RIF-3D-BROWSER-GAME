@@ -11,7 +11,7 @@ window.__rifPhysics={ready:false,failed:false};
   glass:{kind:"cyl",r:0.14,h:0.2,axis:"y"},rope:{kind:"cyl",r:0.22,h:0.12,axis:"y"},
   fish:{kind:"box",x:0.35,y:0.1,z:0.12},apple:{kind:"ball",r:0.14},
   water:{kind:"cyl",r:0.18,h:0.3,axis:"y"},axe:{kind:"box",x:0.45,y:0.06,z:0.14},
-  hammer:{kind:"box",x:0.35,y:0.08,z:0.12},hook:{kind:"box",x:0.3,y:0.05,z:0.1},oar:{kind:"box",x:0.09,y:0.03,z:1.05}
+  hammer:{kind:"box",x:0.35,y:0.08,z:0.12},hook:{kind:"box",x:0.3,y:0.05,z:0.1},oar:{kind:"box",x:0.09,y:0.03,z:1.05},mallet:{kind:"box",x:0.11,y:0.11,z:0.35},tile:{kind:"box",x:0.58,y:0.08,z:0.58},lanternTile:{kind:"box",x:0.58,y:0.08,z:0.58}
  };
  function shapeDesc(type){
   var s=SHAPES[type]||{kind:"box",x:0.3,y:0.3,z:0.3},d;
