@@ -11,7 +11,7 @@ window.__rifPhysics={ready:false,failed:false};
   glass:{kind:"cyl",r:0.14,h:0.2,axis:"y"},rope:{kind:"cyl",r:0.22,h:0.12,axis:"y"},
   fish:{kind:"box",x:0.35,y:0.1,z:0.12},apple:{kind:"ball",r:0.14},
   water:{kind:"cyl",r:0.18,h:0.3,axis:"y"},axe:{kind:"box",x:0.45,y:0.06,z:0.14},
-  hammer:{kind:"box",x:0.35,y:0.08,z:0.12},hook:{kind:"box",x:0.3,y:0.05,z:0.1}
+  hammer:{kind:"box",x:0.35,y:0.08,z:0.12},hook:{kind:"box",x:0.3,y:0.05,z:0.1},oar:{kind:"box",x:0.09,y:0.03,z:1.05}
  };
  function shapeDesc(type){
   var s=SHAPES[type]||{kind:"box",x:0.3,y:0.3,z:0.3},d;
@@ -117,13 +117,13 @@ window.__rifPhysics={ready:false,failed:false};
    var hh=halfH(item.type);
    // плавучесть работает везде, где тело ниже поверхности воды,
    // даже на мелком дне у берега (раньше условие gr.water её отключало)
-   if(t.y<gr.waterY+hh&&gr.land<gr.waterY+0.4){
+   if(t.y<gr.waterY+hh&&gr.land<gr.waterY+0.05){
     var depth=Math.max(0,Math.min(1,(gr.waterY+hh-t.y)/(2*hh)));
     if(depth>0){
      var buoy=item.buoyancy===undefined?0.8:item.buoyancy;
      var accel=9.81*(depth/Math.max(buoy,0.05)-1);
-     if(buoy<1&&depth>0.65)accel=Math.max(accel,2.5+7*(1-buoy)); // гарантированный подъём со дна
-     if(buoy<1)b.wakeUp(); // под водой не засыпать: будим каждый шаг
+     if(buoy<1&&depth>0.85)accel=Math.max(accel,3.2); // гарантированный подъём со дна
+     if(buoy<1)b.wakeUp() // под водой не засыпать
      b.applyImpulse({x:0,y:b.mass()*accel*dt,z:0},true);
      var v=b.linvel(),drag=Math.exp(-dt*2.2);
      b.setLinvel({x:v.x*drag,y:v.y*Math.exp(-dt*1.4),z:v.z*drag},true);
