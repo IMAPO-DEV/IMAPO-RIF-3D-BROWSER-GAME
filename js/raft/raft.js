@@ -27,7 +27,7 @@ window.__rifSetRaftTiles=function(tiles){
  let clean=tiles.filter(function(x){return x&&isFinite(x.gx)&&isFinite(x.gz)}).map(function(x){
   return{gx:x.gx,gz:x.gz,type:x.type==="lantern"?"lantern":"planks",level:x.level||1,rot:((x.rot||0)%4+4)%4}});
  if(!clean.length)return false;
- let sig=function(a){return a.map(function(x){return x.gx+","+x.gz+","+x.type}).sort().join(";")};
+ let sig=function(a){return a.map(function(x){return x.gx+","+x.gz+","+x.type+","+(x.rot||0)}).sort().join(";")};
  if(sig(clean)===sig(raftTiles))return true;
  raftTiles.length=0;for(let x of clean)raftTiles.push(x);
  refreshLanternLocal();
