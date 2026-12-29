@@ -3,7 +3,7 @@
 // Если CDN недоступен, игра продолжает работать на старой имитации.
 window.__rifPhysics={ready:false,failed:false};
 (function(){
- var RAPIER=null,world=null,raftBody=null,bodies={},acc=0,opts=null;
+ var RAPIER=null,world=null,raftBody=null,raftCols=[],raftSig="",bodies={},acc=0,opts=null;
  var SHAPES={ // полуразмеры коллайдера под модели лута
   log:{kind:"cyl",r:0.19,h:1.2,axis:"x"},plank:{kind:"box",x:0.9,y:0.06,z:0.22},
   crate:{kind:"box",x:0.4,y:0.4,z:0.4},barrel:{kind:"cyl",r:0.34,h:0.4,axis:"x"},
@@ -49,7 +49,7 @@ window.__rifPhysics={ready:false,failed:false};
   }
   // плот: кинематическое тело, палуба следует за качкой
   raftBody=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-  world.createCollider(RAPIER.ColliderDesc.cuboid(2.2,0.16,1.5).setFriction(0.9),raftBody);
+  raftCols=[world.createCollider(RAPIER.ColliderDesc.cuboid(2.2,0.16,1.5).setFriction(0.9),raftBody)];
  }
  function ensureBody(item){
   if(!world)return null;
@@ -70,6 +70,7 @@ window.__rifPhysics={ready:false,failed:false};
   b.setTranslation({x:p.x,y:p.y,z:p.z},true);
   b.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);
  }
+ window.__rifPhysics.halfH=halfH;
  window.__rifPhysics.init=function(o){
   opts=o;
   if(RAPIER&&!world){buildWorld();window.__rifPhysics.ready=true}
@@ -77,7 +78,7 @@ window.__rifPhysics={ready:false,failed:false};
  window.__rifPhysics.launch=function(item){
   if(!world)return false;
   placeFromMesh(item);
-  var b=bodies[item.id];b.setEnabled(true);b.wakeUp();
+  var b=bodies[item.id];b.setEnabled(true);b.wakeUp();b.setLinearDamping(0);
   b.setLinvel({x:item.vel.x,y:item.vel.y,z:item.vel.z},true);
   b.setAngvel({x:item.spin.x,y:item.spin.y,z:item.spin.z},true);
   item.physLocal=true;
@@ -97,6 +98,18 @@ window.__rifPhysics={ready:false,failed:false};
  };
  window.__rifPhysics.step=function(dt,ctx,items){
   if(!world)return;
+  // коллайдеры плота повторяют плитки, а не старый прямоугольник
+  if(raftBody&&window.__rifRaftTiles){
+   var tiles=window.__rifRaftTiles,ts=window.__rifTileSize||1.47;
+   var sig=tiles.length+"_"+ts+"_"+tiles.map(function(x){return x.gx+","+x.gz}).join(";");
+   if(sig!==raftSig){raftSig=sig;
+    for(var rc of raftCols)world.removeCollider(rc,false);
+    raftCols=tiles.map(function(tile){
+     return world.createCollider(RAPIER.ColliderDesc.cuboid(ts/2,0.16,ts/2)
+      .setTranslation(tile.gx*ts,0,tile.gz*ts).setFriction(0.9),raftBody);
+    });
+   }
+  }
   // палуба плота
   if(raftBody&&ctx.raft){
    raftBody.setNextKinematicTranslation({x:ctx.raft.x,y:ctx.raft.y+0.16,z:ctx.raft.z});

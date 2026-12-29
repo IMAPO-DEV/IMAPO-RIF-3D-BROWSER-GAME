@@ -45,7 +45,7 @@ function updateLantern(dt,time,raftGroup){
  lanternState.az=Math.max(-0.65,Math.min(0.65,lanternState.az+lanternState.vz*dt));
  lanternPivot.rotation.x=lanternState.ax;
  lanternPivot.rotation.z=lanternState.az;
- if(eU){let flicker=0.92+0.08*Math.sin(time*11)+0.05*Math.sin(time*23+1);eU.intensity=0.42*flicker}
+ if(eU){let flicker=0.92+0.08*Math.sin(time*11)+0.05*Math.sin(time*23+1);eU.intensity=1.6*flicker}
 }
 function vB(p8,vJ,L8,FX,BZ,AB,w1,N8,tU){
  let k=new O6;k.position.copy(p8);k.rotation.order="YXZ";k.rotation.y=vJ;
@@ -83,7 +83,7 @@ function vB(p8,vJ,L8,FX,BZ,AB,w1,N8,tU){
  let lamp=new V1(new X9(0.13,0.17,0.3,8),RX);lamp.position.y=-0.45;lanternPivot.add(lamp);
  let cap=new V1(new v$(0.21,0.16,8),L8(3947586,0.6));cap.position.y=-0.24;cap.castShadow=true;lanternPivot.add(cap);
  let bottom=new V1(new X9(0.15,0.03,0.15,8),nailMat);bottom.position.y=-0.62;lanternPivot.add(bottom);
- eU=new KX(16757854,0.42,13,1.6);eU.position.y=-0.45;lanternPivot.add(eU);
+ eU=new KX(16757854,1.6,18,1.2);eU.position.y=-0.45;lanternPivot.add(eU);
  return k;
 }
 
