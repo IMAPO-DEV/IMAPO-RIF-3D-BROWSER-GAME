@@ -128,12 +128,18 @@ function raftStepPhysics(k,C,L,p8,getVJ){
  let rows=[];
  if(window.__rifRowLocal&&window.__rifRowLocal.active)rows.push(window.__rifRowLocal);
  let rem=window.__rifRemoteRows||{};
- for(let id in rem){let r=rem[id];if(r&&r.active&&Date.now()-r.rt<600)rows.push(r)}
+ for(let id in rem){let r=rem[id];if(r&&r.active&&Date.now()-r.rt<900)rows.push(r)}
+ // тяга с инерцией: гребок импульсный, а плот идёт непрерывно, без рывков скорости
+ let tx=0,tz=0,tyaw=0;
  for(let r of rows){
-  mv.vx+=r.dx*1.7*k;mv.vz+=r.dz*1.7*k;
+  tx+=r.dx*2.6;tz+=r.dz*2.6;
   let want=Math.atan2(r.dx,r.dz),diff=Math.atan2(Math.sin(want-mv.yaw),Math.cos(want-mv.yaw));
-  mv.vyaw+=(diff*0.55-(r.side||0)*0.22)*k;
+  tyaw+=diff*0.55-(r.side||0)*0.22;
  }
+ if(mv.tx===undefined){mv.tx=0;mv.tz=0;mv.tyaw=0}
+ let tk=1-Math.exp(-k*2.0);
+ mv.tx+=(tx-mv.tx)*tk;mv.tz+=(tz-mv.tz)*tk;mv.tyaw+=(tyaw-mv.tyaw)*tk;
+ mv.vx+=mv.tx*k;mv.vz+=mv.tz*k;mv.vyaw+=mv.tyaw*k;
  let drag=Math.exp(-0.5*k);mv.vx*=drag;mv.vz*=drag;mv.vyaw*=Math.exp(-1.4*k);
  let sp=Math.hypot(mv.vx,mv.vz);if(sp>2.3){mv.vx*=2.3/sp;mv.vz*=2.3/sp}
  if(sp<0.01&&!rows.length){mv.vx=0;mv.vz=0}
