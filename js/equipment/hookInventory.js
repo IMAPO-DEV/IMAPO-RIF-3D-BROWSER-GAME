@@ -415,7 +415,7 @@ function buildHookInventory(opts){
   item.spin={x:(Math.random()-0.5)*11*spinK,y:(Math.random()-0.5)*7*spinK,z:(Math.random()-0.5)*11*spinK};
   item.bounces=0;item.wasInWater=false;item.physSettled=false;
   if(physReady())window.__rifPhysics.launch(item);
-  setSync("throw",item,{vx:item.vel.x,vy:item.vel.y,vz:item.vel.z,sx:item.spin.x,sy:item.spin.y,sz:item.spin.z,y:startY});
+  syncSeq++;setSync("throw",item,{vx:item.vel.x,vy:item.vel.y,vz:item.vel.z,sx:item.spin.x,sy:item.spin.y,sz:item.spin.z,y:startY});
   showHint(itemDef(s.type).icon+" брошено");
  }
  function groundY(x,z,now){
@@ -1154,7 +1154,7 @@ function buildHookInventory(opts){
    item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+4000;
    item.vel={x:0,y:0.4,z:0};item.spin={x:0.4,y:0.2,z:0.3};item.bounces=0;item.wasInWater=false;item.physSettled=false;
    if(physReady())window.__rifPhysics.launch(item);
-   setSync("throw",item,{vx:0,vy:0.4,vz:0,sx:0.4,sy:0.2,sz:0.3,y:w.y+0.35});
+   syncSeq++;setSync("throw",item,{vx:0,vy:0.4,vz:0,sx:0.4,sy:0.2,sz:0.3,y:w.y+0.35});
    showHint("Инвентарь полон — плитка осталась лежать");
   }else showHint(itemDef(itemType).icon+" "+itemDef(itemType).name+" в инвентаре");
  }
@@ -1262,20 +1262,35 @@ function buildHookInventory(opts){
   for(var rsi=0;rsi<14;rsi++){var rseg=new V1(new X9(0.017,0.017,1,5),ropeMat);rseg.visible=false;opts.scene.add(rseg);rh.segs.push(rseg)}
   remoteHooks.push(rh);
  }
+ var remoteTools=[];
+ for(var rti=0;rti<3;rti++){var rt={oar:oarGroup.clone(),mallet:malletGroup.clone()};rt.oar.visible=false;rt.mallet.visible=false;opts.scene.add(rt.oar,rt.mallet);remoteTools.push(rt)}
  var _rh1=new T(),_rh2=new T(),_rh3=new T();
  function updateRemoteHooks(nowMs){
   var rem=window.__rifRemotePlayers||{},idx=0;
   for(var rid in rem){
    if(idx>=remoteHooks.length)break;
    var rp=rem[rid],rh=remoteHooks[idx++];
-   var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<700;
+   var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<1600;
    var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="pull");
    rh.handle.visible=!!fresh;rh.tip.visible=!!show;
-   if(!fresh){rh.segs.forEach(function(s){s.visible=false});continue}
+   if(!fresh){rh.segs.forEach(function(s){s.visible=false});var rt3=remoteTools[idx-1];if(rt3){rt3.oar.visible=false;rt3.mallet.visible=false}continue}
    var f=rp.f||0;
    if(rp.hand&&typeof rp.hand.x==="number")_rh1.set(rp.hand.x,rp.hand.y,rp.hand.z);
    else _rh1.set(rp.x+Math.sin(f)*0.25+Math.cos(f)*0.32,(rp.y||0)+1.2,rp.z+Math.cos(f)*0.25-Math.sin(f)*0.32);
    rh.handle.position.copy(_rh1);
+   var rt2=remoteTools[idx-1];
+   if(rt2){var hl=rp.handL&&typeof rp.handL.x==="number"?rp.handL:null;
+    var hx=hl?hl.x:rp.x+Math.sin(f)*0.25-Math.cos(f)*0.32,hy=hl?hl.y:(rp.y||0)+1.15,hz=hl?hl.z:rp.z+Math.cos(f)*0.25+Math.sin(f)*0.32;
+    var rowing=rp.row&&rp.row.active,swing=rp.demolish?Math.sin(nowMs/140)*0.7:0;
+    rt2.oar.visible=rp.held==="oar"||!!rowing;
+    rt2.mallet.visible=rp.held==="mallet"||!!rp.demolish;
+    if(rt2.oar.visible){rt2.oar.position.set(hx,hy,hz);
+     if(rowing){var ph=(nowMs/650)%1,sw=Math.sin(ph*Math.PI*2);
+      rt2.oar.lookAt(_rh3.set(hx+rp.row.dx*1.6+Math.cos(f)*sw*0.5,hy-0.75+Math.max(0,sw)*0.35,hz+rp.row.dz*1.6-Math.sin(f)*sw*0.5));}
+     else rt2.oar.lookAt(_rh3.set(hx+Math.sin(f)*1.6,hy-0.55,hz+Math.cos(f)*1.6));}
+    if(rt2.mallet.visible){rt2.mallet.position.set(hx,hy+0.05,hz);
+     rt2.mallet.lookAt(_rh3.set(hx+Math.sin(f)*(0.7+swing*0.3),hy-0.25+swing*0.45,hz+Math.cos(f)*(0.7+swing*0.3)));}}
+
    var tx=show&&typeof hk.x==="number"?hk.x:rp.x+Math.sin(f)*2,tz=show&&typeof hk.z==="number"?hk.z:rp.z+Math.cos(f)*2;
    rh.handle.lookAt(_rh3.set(tx,_rh1.y,tz));
    if(!show){rh.segs.forEach(function(s){s.visible=false});continue}
@@ -1312,7 +1327,7 @@ function buildHookInventory(opts){
  };
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
-  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();
+  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();window.__rifDemolish=demolish?{gx:demolish.gx,gz:demolish.gz,frac:Math.min(1,demolish.t/5)}:null;
   if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);updateBuild(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
