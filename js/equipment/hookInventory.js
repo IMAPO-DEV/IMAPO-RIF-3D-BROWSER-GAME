@@ -15,16 +15,45 @@ var ITEM_DEFS={
  water:{name:"Вода",icon:"💧",tool:false,weight:5,buoyancy:0.85},
  axe:{name:"Топор",icon:"🪓",tool:true,weight:3,buoyancy:0.85},
  hammer:{name:"Молоток",icon:"🔨",tool:true,weight:2,buoyancy:0.85},
- hook:{name:"Крюк",icon:"🪝",tool:true,weight:1,buoyancy:0.8}
+ hook:{name:"Крюк",icon:"🪝",tool:true,weight:1,buoyancy:0.8},
+ oar:{name:"Весло",icon:"🛶",tool:true,weight:2.5,buoyancy:0.35}
 };
 function itemDef(type){return ITEM_DEFS[type]||{name:type,icon:"❔",tool:false,weight:2,buoyancy:0.8}}
 function stackMax(type){return itemDef(type).tool?1:99}
 
 function buildHookInventory(opts){
+ window.__rifColliders=opts.colliders||[];
+ // ящик и бочка с плота убраны, их коллайдеры тоже: остаётся палуба и стойка фонаря
+ var raftColliderCleanupUntil=performance.now()+4000;
+ var raftInitTransform=null,lanternCollider=null;
+ function cleanRaftColliders(){
+  if(!opts.colliders||!opts.getRaft)return;
+  if(!raftInitTransform){var r0=opts.getRaft();raftInitTransform={x:r0.x,z:r0.z,ry:r0.ry||0}}
+  var r=raftInitTransform,cs=Math.cos(r.ry),sn=Math.sin(r.ry);
+  for(var i=opts.colliders.length-1;i>=0;i--){var c=opts.colliders[i];
+   if(!c||c===lanternCollider)continue;
+   var dx=c.x-r.x,dz=c.z-r.z;
+   var lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;
+   // старый плот целиком: палуба, фонарь, ящик, бочка — всё удаляем
+   if(Math.abs(lx)<=3.2&&Math.abs(lz)<=1.8)opts.colliders.splice(i,1)}
+  if(!lanternCollider){
+   lanternCollider={x:0,z:0,r:0.15,top:2.6,bottom:0.3,kind:"raft",mantle:0};
+   opts.colliders.push(lanternCollider);
+  }
+  updateLanternCollider();
+ }
+ function updateLanternCollider(){
+  if(!lanternCollider||!opts.getRaft)return;
+  var r=opts.getRaft(),lp=window.__rifLanternLocal||{x:2.65,z:-1.18};
+  var cs=Math.cos(r.ry||0),sn=Math.sin(r.ry||0);
+  lanternCollider.x=r.x+lp.x*cs+lp.z*sn;
+  lanternCollider.z=r.z-lp.x*sn+lp.z*cs;
+ }
+ cleanRaftColliders();
  // opts: scene, camera, dom, loot, getPlayer, getHand, isPaused
  for(var li of opts.loot){var ld=itemDef(li.type);li.weight=ld.weight;li.buoyancy=ld.buoyancy;
   if(li.baseRotY===undefined)li.baseRotY=li.g.rotation.y}
- var hot=[null,null,null,null,null];       // слоты 1..5, слот 6 = рюкзак
+ var hot=[{type:"oar",count:1},null,null,null,null]; // весло для теста плавания       // слоты 1..5, слот 6 = рюкзак
  var pack=new Array(16).fill(null);
  var selected=0, packOpen=false;
  var held=null; // {item:{type,count}, from:{area,index}} при разделении/перетаскивании кликом
@@ -92,8 +121,12 @@ function buildHookInventory(opts){
  var ghost=document.createElement("div");
  ghost.style.cssText="position:fixed;z-index:99;pointer-events:none;display:none;font-size:26px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))";
  document.body.appendChild(ghost);
- function moveGhost(x,y,item){ghost.style.display="block";ghost.style.left=(x-14)+"px";ghost.style.top=(y-16)+"px";ghost.textContent=itemDef(item.type).icon+(item.count>1?" "+item.count:"")}
+ function moveGhost(x,y,item){ghost.style.display="block";ghost.style.left=(x-14)+"px";ghost.style.top=(y-16)+"px";ghost.innerHTML=iconHTML(item.type)+(item.count>1?" "+item.count:"")}
 
+ function iconHTML(type){
+  if(type==="oar")return "<svg width='34' height='34' viewBox='0 0 48 48'><g transform='rotate(38 24 24)'><rect x='22.4' y='3' width='3.2' height='27' rx='1.6' fill='#a97c4f'/><path d='M24 27 C29 32 29.5 40 24 46 C18.5 40 19 32 24 27 Z' fill='#c99a63' stroke='#8a6238' stroke-width='1.4'/><rect x='20.5' y='2' width='7' height='3.4' rx='1.7' fill='#8a6238'/></g></svg>";
+  return itemDef(type).icon;
+ }
  function slotEl(area,index){
   var s=areaArr(area)[index];
   var el=document.createElement("button");
@@ -102,7 +135,7 @@ function buildHookInventory(opts){
   el.style.cssText="touch-action:none;-webkit-user-select:none;user-select:none;position:relative;width:52px;height:52px;border-radius:12px;border:0;cursor:pointer;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;background:"+(sel?"#f5b93f":"rgba(255,255,255,.14)")+";box-shadow:"+(sel?"0 0 0 2px rgba(255,255,255,.8)":"none");
   if(s){
    el.title=itemDef(s.type).name+" × "+s.count;
-   el.innerHTML="<span>"+itemDef(s.type).icon+"</span>"+(s.count>1?"<span style='position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:900;text-shadow:0 1px 2px #000'>"+s.count+"</span>":"");
+   el.innerHTML="<span style='display:flex'>"+iconHTML(s.type)+"</span>"+(s.count>1?"<span style='position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:900;text-shadow:0 1px 2px #000'>"+s.count+"</span>":"");
   }
   el.innerHTML+="<span style='position:absolute;left:5px;top:2px;font-size:10px;font-weight:900;opacity:.65'>"+(area==="hot"?index+1:"")+"</span>";
   el.addEventListener("contextmenu",function(ev){ev.preventDefault();splitSlot(area,index);if(held)moveGhost(ev.clientX,ev.clientY,held.item)});
@@ -280,7 +313,9 @@ function buildHookInventory(opts){
   }
  }
  opts.dom.addEventListener("pointerdown",function(ev){
-  if(ev.button!==0||state!=="idle"||opts.isPaused())return;
+  if(ev.button!==0&&ev.pointerType==="mouse")return;
+  if(tryStartRow(ev.clientX,ev.clientY))return;
+  if(state!=="idle"||opts.isPaused())return;
   var rect=opts.dom.getBoundingClientRect(),p=opts.getPlayer();
   var best=null,bestScore=1e9,deep=null,deepScore=1e9,deepM=0,nowS=performance.now()/1000;
   for(var item of opts.loot){
@@ -313,6 +348,11 @@ function buildHookInventory(opts){
   if(type==="log"||type==="plank"){main=new V1(new X9(0.16,0.16,1.6,9),woodMat);main.rotation.z=Math.PI/2}
   else if(type==="bottle"||type==="plastic"||type==="glass"){main=new V1(new X9(0.11,0.11,0.5,10),L8mat(0x2e8f6e,0.2));main.rotation.z=Math.PI/2.2}
   else if(type==="barrel"){main=new V1(new X9(0.32,0.32,0.75,12),L8mat(0x8a4b2a,0.9));main.rotation.z=Math.PI/2}
+  else if(type==="oar"){
+   main=new V1(new X9(0.026,0.03,1.9,8),woodMat);main.rotation.x=Math.PI/2;
+   var blade=new V1(new j9(0.16,0.03,0.62),woodMat);blade.position.z=1.18;blade.castShadow=true;g.add(blade);
+   var knob=new V1(new j9(0.14,0.045,0.06),woodMat);knob.position.z=-0.97;g.add(knob);
+  }
   else if(type==="axe"||type==="hammer"||type==="hook"){main=new V1(new j9(0.08,0.08,0.7),woodMat);main.rotation.x=Math.PI/2}
   else{main=new V1(new j9(0.55,0.55,0.55),L8mat(0xa97c4f,0.95))}
   main.castShadow=true;g.add(main);
@@ -400,6 +440,16 @@ function buildHookInventory(opts){
 
  // ---------- звуки крюка ----------
  function audio(){var a=opts.getAudio?opts.getAudio():null;if(a&&a.ctx&&a.ctx.state==="suspended")a.ctx.resume();return a}
+ function sfxRowCatch(){
+  var a=audio();if(!a||!a.ctx)return;
+  if(a.splash)a.splash(0,0.55);
+  a.burst({buf:a.pinkBuf,type:"bandpass",freq:650,freqEnd:380,q:0.8,dur:0.42,attack:0.06,gain:0.16,pan:0});
+  a.burst({buf:a.pinkBuf,type:"lowpass",freq:300,q:1,dur:0.3,attack:0.03,gain:0.07,pan:0});
+ }
+ function sfxRowExit(){
+  var a=audio();if(!a||!a.ctx)return;
+  a.burst({buf:a.pinkBuf,type:"bandpass",freq:1100,freqEnd:700,q:1,dur:0.16,attack:0.01,gain:0.06,pan:0});
+ }
  function sfxShot(){
   var a=audio();if(!a||!a.ctx)return;
   a.burst({buf:a.whiteBuf,type:"bandpass",freq:3200,freqEnd:900,q:2.2,dur:0.22,gain:0.3,attack:0.005,pan:0});
@@ -437,9 +487,9 @@ function buildHookInventory(opts){
  // поверхность с учётом плота и коллайдеров (камни, деревья, постройки на плоту)
  function surfaceY(x,z,now,prevY){
   var gr=groundY(x,z,now),best=gr.y,kind=gr.water?"water":"land";
-  if(typeof y$==="function"&&opts.getRaft){
-   var loc=y$(x,z),raft=opts.getRaft();
-   if(Math.abs(loc.x)<=2.2&&Math.abs(loc.z)<=1.5){
+  if(opts.getRaft){
+   var loc=raftLocal({x:x,z:z}),raft=opts.getRaft();
+   if(loc&&(window.__rifRaftContainsLocal?window.__rifRaftContainsLocal(loc.x,loc.z,0.04):Math.abs(loc.x)<=2.2&&Math.abs(loc.z)<=1.5)){
     var deck=raft.y+0.32;
     if(deck>best&&prevY>=deck-0.35){best=deck;kind="raft"}
    }
@@ -694,6 +744,168 @@ function buildHookInventory(opts){
  }
 
 
+
+ // ---------- весло в левой руке + гребля ----------
+ var oarGroup=new O6();
+ var oarShaft=new V1(new X9(0.026,0.03,1.9,8),woodMat);oarShaft.rotation.x=Math.PI/2;oarShaft.position.z=0.55;oarGroup.add(oarShaft);
+ var oarBlade=new V1(new j9(0.16,0.03,0.62),woodMat);oarBlade.position.z=1.65;oarGroup.add(oarBlade);
+ oarGroup.traverse(function(o){o.castShadow=true;o.raycast=function(){}});oarGroup.visible=false;opts.scene.add(oarGroup);
+ var rowHold=false,rowPhase=0,rowSeq=0,rowDir=null,rowSide=1,lastOnRaftAt=0,rowStroking=false,rowPointer=null,bladeCur=null,rowCooldownUntil=0,rowStartedAt=0,rowCatch=null,debugCollidersAt=0,debugGroup=null;
+ function oarEquipped(){var s=hot[selected];return s&&s.type==="oar"}
+ function raftLocal(p){
+  if(!opts.getRaft)return null;var r=opts.getRaft();
+  var dx=p.x-r.x,dz=p.z-r.z,cs=Math.cos(r.ry||0),sn=Math.sin(r.ry||0);
+  return{x:dx*cs-dz*sn,z:dx*sn+dz*cs,raft:r};
+ }
+ function onRaft(p){var l=raftLocal(p);return l&&(window.__rifRaftContainsLocal?window.__rifRaftContainsLocal(l.x,l.z,0.04):Math.abs(l.x)<2.15&&Math.abs(l.z)<1.47)&&p.y>=l.raft.y-0.15}
+
+ function screenPoint(cx,cy){
+  var rect=opts.dom.getBoundingClientRect(),p=opts.getPlayer();
+  _a.set(((cx-rect.left)/rect.width)*2-1,-((cy-rect.top)/rect.height)*2+1,0.5).unproject(opts.camera);
+  _d.subVectors(_a,opts.camera.position).normalize();
+  var planeY=p.y+0.2,tt=_d.y<-0.02?(planeY-opts.camera.position.y)/_d.y:40;
+  tt=Math.min(Math.max(tt,0),80);
+  _b.copy(opts.camera.position).addScaledVector(_d,tt);
+  return{x:_b.x,z:_b.z};
+ }
+ function screenPointY(cx,cy,planeY){
+  var rect=opts.dom.getBoundingClientRect();
+  _a.set(((cx-rect.left)/rect.width)*2-1,-((cy-rect.top)/rect.height)*2+1,0.5).unproject(opts.camera);
+  _d.subVectors(_a,opts.camera.position).normalize();
+  if(_d.y>=-0.02)return null;
+  var tt=(planeY-opts.camera.position.y)/_d.y;
+  if(tt<0||tt>80)return null;
+  _b.copy(opts.camera.position).addScaledVector(_d,tt);
+  return{x:_b.x,z:_b.z};
+ }
+ function validRowPoint(cx,cy){
+  if(!oarEquipped()||!onRaft(opts.getPlayer()))return null;
+  var p=opts.getPlayer(),r=opts.getRaft?opts.getRaft():null;
+  // курсор над палубой плота: гребка нет, даже если луч дальше попадает в воду
+  if(r){var dp=screenPointY(cx,cy,r.y+0.35),dl=dp&&raftLocal(dp);
+   if(dl&&(window.__rifRaftContainsLocal?window.__rifRaftContainsLocal(dl.x,dl.z,0.15):Math.abs(dl.x)<2.3&&Math.abs(dl.z)<1.62))return null}
+  var pt=screenPoint(cx,cy);
+  var dist=Math.hypot(pt.x-p.x,pt.z-p.z);
+  if(dist<0.9||dist>5.2)return null;
+  var loc=raftLocal(pt);
+  if(loc&&(window.__rifRaftContainsLocal?window.__rifRaftContainsLocal(loc.x,loc.z,0.15):Math.abs(loc.x)<2.3&&Math.abs(loc.z)<1.62))return null;
+  if(!groundY(pt.x,pt.z,performance.now()/1000).water)return null;
+  var cols=opts.colliders||[];
+  for(var c of cols){if(!c||c.kind==="raft")continue;
+   var top=c.box?c.top:(c.cy!==undefined?c.cy+(c.ey||0):c.top);
+   if(top!==undefined&&top<-0.25)continue;
+   var cr=c.r||Math.max(c.ex||0,c.ez||0)||(c.box?Math.max(c.box.hx,c.box.hz):0.4);
+   if(Math.hypot(pt.x-c.x,pt.z-c.z)<cr)return null}
+  for(var it of opts.loot){if(!it.taken&&Math.hypot(it.x-pt.x,it.z-pt.z)<1.15)return null}
+  return{pt:pt,dist:dist};
+ }
+ function tryStartRow(cx,cy,chain){
+  rowPointer={x:cx,y:cy};rowHold=true;
+  if(rowStroking)return true; // предыдущий гребок ещё идёт, новый невозможен
+  if(performance.now()<rowCooldownUntil)return true; // пауза-передышка между гребками
+  var v=validRowPoint(cx,cy);
+  if(!v){if(!chain)rowHold=false;return false}
+  var p=opts.getPlayer();
+  rowDir={x:(v.pt.x-p.x)/v.dist,z:(v.pt.z-p.z)/v.dist};
+  var f=window.__rifFacing||0;
+  rowSide=(Math.cos(f)*rowDir.x-Math.sin(f)*rowDir.z)>=0?1:-1;
+  rowStroking=true;rowPhase=0;rowSeq++;rowStartedAt=performance.now();sfxRowCatch();
+  var catchDist=Math.max(1,Math.min(1.7,v.dist));
+  rowCatch={x:p.x+rowDir.x*catchDist,z:p.z+rowDir.z*catchDist};
+  splash(rowCatch.x,groundY(rowCatch.x,rowCatch.z,performance.now()/1000).waterY+0.05,rowCatch.z,0.9);
+  faceTo(v.pt.x,v.pt.z,350);
+  return true;
+ }
+ window.addEventListener("pointerup",function(){if(rowStroking)rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowHold=false;rowStroking=false;rowDir=null;rowPointer=null});
+ window.addEventListener("pointercancel",function(){if(rowStroking)rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowHold=false;rowStroking=false;rowDir=null;rowPointer=null});
+ opts.dom.addEventListener("pointermove",function(ev){if(rowHold&&rowPointer)rowPointer={x:ev.clientX,y:ev.clientY}});
+ var prevRaft=null;
+
+ function updateDebugColliders(){updateLanternCollider()}
+ function updateOar(dt,now){
+  var p=opts.getPlayer(),handL=opts.getHandL?opts.getHandL():null;
+  var show=oarEquipped()&&handL;
+  oarGroup.visible=!!show;
+  if(onRaft(p))lastOnRaftAt=performance.now();
+  if(performance.now()<raftColliderCleanupUntil)cleanRaftColliders();
+  updateDebugColliders();
+  if(rowStroking&&(!rowHold||!show||!onRaft(p)||opts.isPaused())){rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowStroking=false;rowDir=null}
+  if(!rowStroking&&rowHold&&rowPointer&&state==="idle")tryStartRow(rowPointer.x,rowPointer.y,true);
+  var power=false,bladeTarget=null;
+  var f=window.__rifFacing||0;
+  if(rowStroking&&rowDir){
+   var prevPhase=rowPhase;
+   rowPhase+=dt/0.55;
+   if(prevPhase<0.5&&rowPhase>=0.5)sfxRowExit();
+   if(rowPhase>=1){
+    rowStroking=false;rowDir=null;rowPhase=0;rowCooldownUntil=performance.now()+450;
+   }
+  }
+  if(rowStroking&&rowDir&&rowCatch){
+   var dir=rowDir;
+   var waterY=m7(rowCatch.x,rowCatch.z,now)*0.9-0.05;
+   if(rowPhase<0.5){
+    var pt=rowPhase/0.5,smooth=pt*pt*(3-2*pt);power=true;
+    bladeTarget={x:rowCatch.x-dir.x*0.75*smooth,y:waterY-0.28,z:rowCatch.z-dir.z*0.75*smooth};
+   }else{
+    var rt=(rowPhase-0.5)/0.5,s2=rt*rt*(3-2*rt);
+    var fx2=Math.sin(f),fz2=Math.cos(f);
+    var rest={x:p.x+fx2*1.05-fz2*0.22,y:(handL?handL.y:p.y+1)-0.3,z:p.z+fz2*1.05+fx2*0.22};
+    var endX=rowCatch.x-dir.x*0.75,endZ=rowCatch.z-dir.z*0.75;
+    bladeTarget={x:endX+(rest.x-endX)*s2,y:(waterY-0.28)+(rest.y-waterY+0.28)*s2+Math.sin(rt*Math.PI)*0.35,z:endZ+(rest.z-endZ)*s2};
+   }
+   faceTo(p.x+dir.x*3,p.z+dir.z*3,300);
+  }else{
+   // покой: весло перед собой, как крюк, лопасть чуть слева и вниз
+   var fx=Math.sin(f),fz=Math.cos(f);
+   bladeTarget={x:p.x+fx*1.05-fz*0.22,y:(handL?handL.y:p.y+1)-0.3,z:p.z+fz*1.05+fx*0.22};
+  }
+  if(show){
+   if(!bladeCur)bladeCur={x:bladeTarget.x,y:bladeTarget.y,z:bladeTarget.z};
+   var kk=1-Math.exp(-dt*(rowStroking?16:9));
+   bladeCur.x+=(bladeTarget.x-bladeCur.x)*kk;
+   bladeCur.y+=(bladeTarget.y-bladeCur.y)*kk;
+   bladeCur.z+=(bladeTarget.z-bladeCur.z)*kk;
+   oarGroup.position.copy(handL);
+   oarGroup.lookAt(_m.set(bladeCur.x,bladeCur.y,bladeCur.z));
+  }
+  var loc=raftLocal(p);
+  window.__rifRowLocal=(power&&rowDir)?{dx:rowDir.x,dz:rowDir.z,side:loc?Math.max(-1,Math.min(1,loc.x/2)):0,active:true,seq:rowSeq}:null;
+  window.__rifRow=window.__rifRowLocal;
+  // лут на палубе едет с плотом, лут в воде плот толкает
+  if(opts.getRaft){
+   var r=opts.getRaft();
+   if(prevRaft){
+    var ddx=r.x-prevRaft.x,ddz=r.z-prevRaft.z,dyaw=(r.ry||0)-prevRaft.ry;
+    if(ddx||ddz||dyaw)for(var it of opts.loot){
+     if(it.taken||it.hooked)continue;
+     var il=raftLocal({x:it.x,z:it.z});
+     var onDeck=it.restKind==="raft"||(il&&Math.abs(il.x)<2.15&&Math.abs(il.z)<1.47&&it.g.position.y>r.y+0.05);
+     if(onDeck){
+      var ox=it.x-prevRaft.x,oz=it.z-prevRaft.z,cs2=Math.cos(dyaw),sn2=Math.sin(dyaw);
+      it.x=r.x+ox*cs2+oz*sn2;it.z=r.z-ox*sn2+oz*cs2;
+      it.g.position.x=it.x;it.g.position.z=it.z;it.g.rotation.y+=dyaw;
+      if(it.physLocal&&window.__rifPhysics)window.__rifPhysics.deactivate(it);
+     }else if(il&&Math.abs(il.x)<2.45&&Math.abs(il.z)<1.77&&it.g.position.y<r.y+0.25){
+      var vel=window.__rifRaftVel;
+      if(vel&&vel.speed>0.15){
+       if(physReady()&&(!opts.isHost||opts.isHost())){it.thrown=false;it.physSettled=false;window.__rifPhysics.activate(it,vel.x*1.15,vel.z*1.15)}
+       else{it.x+=vel.x*dt*1.1;it.z+=vel.z*dt*1.1;it.g.position.x=it.x;it.g.position.z=it.z}
+      }
+     }
+    }
+   }
+   prevRaft={x:r.x,z:r.z,ry:r.ry||0};
+   // игрок не проплывает сквозь плот снизу/сбоку
+   var pl=raftLocal(p);
+   if(pl&&Math.abs(pl.x)<2.15&&Math.abs(pl.z)<1.47&&p.y<r.y-0.75&&performance.now()-lastOnRaftAt>700){
+    var ex=2.15-Math.abs(pl.x),ez=1.47-Math.abs(pl.z);
+    if(ex<ez)pl.x=(pl.x<0?-2.15:2.15);else pl.z=(pl.z<0?-1.47:1.47);
+    var cs3=Math.cos(r.ry||0),sn3=Math.sin(r.ry||0);
+    p.x=r.x+pl.x*cs3+pl.z*sn3;p.z=r.z-pl.x*sn3+pl.z*cs3;
+   }
+  }
+ }
  // ---------- проекция броска при перетаскивании из слота ----------
  var previewDots=[],previewRing=null,dragPreview=null;
  for(var pdi=0;pdi<24;pdi++){
@@ -783,7 +995,7 @@ function buildHookInventory(opts){
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
   var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};
-  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);if(!opts.isPaused())collidePlayerLoot(dt,now);
+  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
   if(state==="idle"){
