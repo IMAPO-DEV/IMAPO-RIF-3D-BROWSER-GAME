@@ -795,7 +795,7 @@ function buildHookInventory(opts){
   return{x:_b.x,z:_b.z};
  }
  function validRowPoint(cx,cy){
-  if(!oarEquipped()||!onRaft(opts.getPlayer()))return null;
+  if(!oarEquipped()||(!onRaft(opts.getPlayer())&&performance.now()-lastOnRaftAt>700))return null;
   var p=opts.getPlayer(),r=opts.getRaft?opts.getRaft():null;
   // курсор над палубой плота: гребка нет, даже если луч дальше попадает в воду
   if(r){var dp=screenPointY(cx,cy,r.y+0.35),dl=dp&&raftLocal(dp);
@@ -845,7 +845,7 @@ function buildHookInventory(opts){
   if(onRaft(p))lastOnRaftAt=performance.now();
   if(performance.now()<raftColliderCleanupUntil)cleanRaftColliders();
   updateDebugColliders();
-  if(rowStroking&&(!rowHold||!show||!onRaft(p)||opts.isPaused())){rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowStroking=false;rowDir=null}
+  if(rowStroking&&(!rowHold||!show||performance.now()-lastOnRaftAt>700||opts.isPaused())){rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowStroking=false;rowDir=null}
   if(!rowStroking&&rowHold&&rowPointer&&state==="idle")tryStartRow(rowPointer.x,rowPointer.y,true);
   var power=false,bladeTarget=null;
   var f=window.__rifFacing||0;
@@ -1270,7 +1270,7 @@ function buildHookInventory(opts){
   for(var rid in rem){
    if(idx>=remoteHooks.length)break;
    var rp=rem[rid],rh=remoteHooks[idx++];
-   var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<1600;
+   var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<700;
    var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="pull");
    rh.handle.visible=!!fresh;rh.tip.visible=!!show;
    if(!fresh){rh.segs.forEach(function(s){s.visible=false});var rt3=remoteTools[idx-1];if(rt3){rt3.oar.visible=false;rt3.mallet.visible=false}continue}
@@ -1327,7 +1327,7 @@ function buildHookInventory(opts){
  };
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
-  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();window.__rifDemolish=demolish?{gx:demolish.gx,gz:demolish.gz,frac:Math.min(1,demolish.t/5)}:null;
+  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();
   if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);updateBuild(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
