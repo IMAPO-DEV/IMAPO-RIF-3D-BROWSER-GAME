@@ -5,10 +5,18 @@ function buildLootUpdate(S,SZ,getO7,m7,getIk,b,getNQ,getY){return (C,I,L,z8,W6,V
  SZ.forEach((R,B)=>{
   let r=C,g=I&&getO7()?getO7().loot.find((a)=>a.id===R.id):void 0;
   if(g&&getO7()&&!R.hooked&&!(R.netHoldUntil&&performance.now()<R.netHoldUntil)){
-   R.thrownByMe=false;R.taken=g.taken;R.netHooked=!!g.hooked;R.x=g.x;R.z=g.z;R.count=g.count||1;
-   R.g.position.x=g.x;R.g.position.z=g.z;
-   if(g.thrown){R.thrown=true;if(typeof g.y==="number")R.g.position.y=g.y;R.g.rotation.set(g.rx||0,g.rotY,g.rz||0)}
-   else{R.thrown=false;R.g.rotation.set(g.rx||0,g.rotY,g.rz||0);R.restY=(typeof g.restY==="number")?g.restY:null;R.restKind=g.restKind||null;R.sunk=!!g.sunk;R.restRot={x:g.rx||0,y:g.rotY,z:g.rz||0}}
+   R.thrownByMe=false;R.taken=g.taken;R.netHooked=!!g.hooked;R.count=g.count||1;
+   // хост авторитет: гость не считает, а плавно тянется к состоянию хоста
+   let kk=1-Math.exp(-Math.max(0.001,Math.min(C||0.016,0.05))*(g.thrown||g.hooked?16:10));
+   let dd=Math.hypot(g.x-R.g.position.x,g.z-R.g.position.z);
+   if(dd>4||R.netSnap){R.g.position.x=g.x;R.g.position.z=g.z;if(typeof g.y==="number")R.g.position.y=g.y;R.g.rotation.set(g.rx||0,g.rotY,g.rz||0);R.netSnap=false}
+   else{R.g.position.x+=(g.x-R.g.position.x)*kk;R.g.position.z+=(g.z-R.g.position.z)*kk;
+    if(typeof g.y==="number")R.g.position.y+=(g.y-R.g.position.y)*kk;
+    let la=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*kk;
+    R.g.rotation.set(la(R.g.rotation.x,g.rx||0),la(R.g.rotation.y,g.rotY),la(R.g.rotation.z,g.rz||0))}
+   R.x=R.g.position.x;R.z=R.g.position.z;
+   if(g.thrown){R.thrown=true}
+   else{R.thrown=false;R.restY=(typeof g.restY==="number")?g.restY:null;R.restKind=g.restKind||null;R.sunk=!!g.sunk;R.restRot={x:g.rx||0,y:g.rotY,z:g.rz||0}}
    r=getO7().hostTime;
   }
   if(R.g.visible=!R.taken,R.taken)return;
