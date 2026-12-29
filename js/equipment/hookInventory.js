@@ -356,7 +356,7 @@ function buildHookInventory(opts){
   item.spin={x:(Math.random()-0.5)*11*spinK,y:(Math.random()-0.5)*7*spinK,z:(Math.random()-0.5)*11*spinK};
   item.bounces=0;item.wasInWater=false;item.physSettled=false;
   if(physReady())window.__rifPhysics.launch(item);
-  setSync("throw",item,{vx:item.vel.x,vy:item.vel.y,vz:item.vel.z,y:startY});
+  setSync("throw",item,{vx:item.vel.x,vy:item.vel.y,vz:item.vel.z,sx:item.spin.x,sy:item.spin.y,sz:item.spin.z,y:startY});
   showHint(itemDef(s.type).icon+" брошено");
  }
  function groundY(x,z,now){
@@ -641,7 +641,7 @@ function buildHookInventory(opts){
    var dx=item.x-p.x,dz=item.z-p.z,dist=Math.hypot(dx,dz),rr=(item.r||0.5)+0.42;
    var inWater=item.restKind==="water"||(!item.restKind&&groundY(item.x,item.z,now).water);
    if(!inWater)continue; // на земле лут не толкается и не выталкивает игрока: на него наступают
-   if(physReady()&&dist<rr&&p.y<item.g.position.y+0.75&&pSpeed>0.3){
+   if(physReady()&&(!opts.isHost||opts.isHost())&&dist<rr&&p.y<item.g.position.y+0.75&&pSpeed>0.3){
     var nx2=dist>0.001?dx/dist:1,nz2=dist>0.001?dz/dist:0;
     var kk2=0.95/(1+Math.log(1+(item.weight||2))*0.2);
     if(window.__rifPhysics.activate(item,pvx*kk2+nx2*0.5,pvz*kk2+nz2*0.5)){
@@ -685,7 +685,7 @@ function buildHookInventory(opts){
    document.head.appendChild(sc);
   }
   var P=window.__rifPhysics;
-  if(!P||P.failed||!(opts.isHost?opts.isHost():true))return false;
+  if(!P||P.failed)return false;
   if(!physInited){physInited=true;P.init({heightAt:typeof G8==="function"?G8:null,colliders:opts.colliders})}
   return P.ready;
  }
@@ -709,7 +709,8 @@ function buildHookInventory(opts){
    rh.handle.visible=!!fresh;rh.tip.visible=!!show;
    if(!fresh){rh.segs.forEach(function(s){s.visible=false});continue}
    var f=rp.f||0;
-   _rh1.set(rp.x+Math.sin(f)*0.35,(rp.y||0)+1.05,rp.z+Math.cos(f)*0.35); // рука примерно
+   if(rp.hand&&typeof rp.hand.x==="number")_rh1.set(rp.hand.x,rp.hand.y,rp.hand.z);
+   else _rh1.set(rp.x+Math.sin(f)*0.25+Math.cos(f)*0.32,(rp.y||0)+1.2,rp.z+Math.cos(f)*0.25-Math.sin(f)*0.32);
    rh.handle.position.copy(_rh1);
    var tx=show&&typeof hk.x==="number"?hk.x:rp.x+Math.sin(f)*2,tz=show&&typeof hk.z==="number"?hk.z:rp.z+Math.cos(f)*2;
    rh.handle.lookAt(_rh3.set(tx,_rh1.y,tz));
@@ -747,7 +748,7 @@ function buildHookInventory(opts){
  };
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
-  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();
+  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};
   if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
