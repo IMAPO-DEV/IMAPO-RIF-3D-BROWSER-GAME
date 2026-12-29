@@ -4,8 +4,8 @@ function buildLootUpdate(S,SZ,getO7,m7,getIk,b,getNQ,getY){return (C,I,L,z8,W6,V
  if(I&&getO7()&&window.__rifSpawnLoot)for(let g of getO7().loot)if(!SZ.some((R)=>R.id===g.id))window.__rifSpawnLoot(g);
  SZ.forEach((R,B)=>{
   let r=C,g=I&&getO7()?getO7().loot.find((a)=>a.id===R.id):void 0;
-  if(g&&getO7()&&!R.hooked&&!R.thrownByMe&&!(R.netHoldUntil&&performance.now()<R.netHoldUntil)){
-   R.taken=g.taken;R.netHooked=!!g.hooked;R.x=g.x;R.z=g.z;R.count=g.count||1;
+  if(g&&getO7()&&!R.hooked&&!(R.netHoldUntil&&performance.now()<R.netHoldUntil)){
+   R.thrownByMe=false;R.taken=g.taken;R.netHooked=!!g.hooked;R.x=g.x;R.z=g.z;R.count=g.count||1;
    R.g.position.x=g.x;R.g.position.z=g.z;
    if(g.thrown){R.thrown=true;if(typeof g.y==="number")R.g.position.y=g.y;R.g.rotation.set(g.rx||0,g.rotY,g.rz||0)}
    else{R.thrown=false;R.g.rotation.set(g.rx||0,g.rotY,g.rz||0);R.restY=(typeof g.restY==="number")?g.restY:null;R.restKind=g.restKind||null;R.sunk=!!g.sunk;R.restRot={x:g.rx||0,y:g.rotY,z:g.rz||0}}

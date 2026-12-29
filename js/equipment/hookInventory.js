@@ -409,7 +409,7 @@ function buildHookInventory(opts){
   item.g.position.set(p.x,startY,p.z);
   var gy=surfaceY(tgt.x,tgt.z,performance.now()/1000,startY).y+halfHOf(s.type);
   var flight=0.55+tgt.dist*0.075;
-  syncSeq++;item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+4000;item.settling=null;item.restY=null;item.restKind=null;item.restRot=null;item.sunk=false;item.inWater=false;
+  syncSeq++;item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+((opts.isHost&&!opts.isHost())?900:4000);item.settling=null;item.restY=null;item.restKind=null;item.restRot=null;item.sunk=false;item.inWater=false;
   var effG=physReady()?9.81:GRAV;item.vel={x:(tgt.x-p.x)/flight,y:(gy-startY+0.5*effG*flight*flight)/flight,z:(tgt.z-p.z)/flight};
   var spinK=2.2/Math.sqrt(item.weight||2);
   item.spin={x:(Math.random()-0.5)*11*spinK,y:(Math.random()-0.5)*7*spinK,z:(Math.random()-0.5)*11*spinK};
@@ -795,7 +795,7 @@ function buildHookInventory(opts){
   return{x:_b.x,z:_b.z};
  }
  function validRowPoint(cx,cy){
-  if(!oarEquipped()||(!onRaft(opts.getPlayer())&&performance.now()-lastOnRaftAt>700))return null;
+  if(!oarEquipped()||!onRaft(opts.getPlayer()))return null;
   var p=opts.getPlayer(),r=opts.getRaft?opts.getRaft():null;
   // курсор над палубой плота: гребка нет, даже если луч дальше попадает в воду
   if(r){var dp=screenPointY(cx,cy,r.y+0.35),dl=dp&&raftLocal(dp);
@@ -845,7 +845,7 @@ function buildHookInventory(opts){
   if(onRaft(p))lastOnRaftAt=performance.now();
   if(performance.now()<raftColliderCleanupUntil)cleanRaftColliders();
   updateDebugColliders();
-  if(rowStroking&&(!rowHold||!show||performance.now()-lastOnRaftAt>700||opts.isPaused())){rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowStroking=false;rowDir=null}
+  if(rowStroking&&(!rowHold||!show||!onRaft(p)||opts.isPaused())){rowCooldownUntil=Math.max(rowCooldownUntil,rowStartedAt+1000);rowStroking=false;rowDir=null}
   if(!rowStroking&&rowHold&&rowPointer&&state==="idle")tryStartRow(rowPointer.x,rowPointer.y,true);
   var power=false,bladeTarget=null;
   var f=window.__rifFacing||0;
@@ -1151,7 +1151,7 @@ function buildHookInventory(opts){
   if(left>0){
    var item=spawnLoot(itemType,w.x,w.z,1);
    item.g.position.set(w.x,w.y+0.35,w.z);
-   item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+4000;
+   item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+((opts.isHost&&!opts.isHost())?900:4000);
    item.vel={x:0,y:0.4,z:0};item.spin={x:0.4,y:0.2,z:0.3};item.bounces=0;item.wasInWater=false;item.physSettled=false;
    if(physReady())window.__rifPhysics.launch(item);
    syncSeq++;setSync("throw",item,{vx:0,vy:0.4,vz:0,sx:0.4,sy:0.2,sz:0.3,y:w.y+0.35});
@@ -1258,12 +1258,22 @@ function buildHookInventory(opts){
  var remoteHooks=[];
  for(var rhi=0;rhi<3;rhi++){
   var rh={handle:handleGroup.clone(),tip:hookGroup.clone(),segs:[]};
-  rh.handle.visible=false;rh.tip.visible=false;opts.scene.add(rh.handle,rh.tip);
+  rh.handle.visible=false;rh.tip.visible=false;rh.handle.traverse(function(o){o.visible=true});rh.tip.traverse(function(o){o.visible=true});opts.scene.add(rh.handle,rh.tip);
   for(var rsi=0;rsi<14;rsi++){var rseg=new V1(new X9(0.017,0.017,1,5),ropeMat);rseg.visible=false;opts.scene.add(rseg);rh.segs.push(rseg)}
   remoteHooks.push(rh);
  }
  var remoteTools=[];
- for(var rti=0;rti<3;rti++){var rt={oar:oarGroup.clone(),mallet:malletGroup.clone()};rt.oar.visible=false;rt.mallet.visible=false;opts.scene.add(rt.oar,rt.mallet);remoteTools.push(rt)}
+ for(var rti=0;rti<3;rti++){var rt={oar:oarGroup.clone(),mallet:malletGroup.clone()};rt.oar.visible=false;rt.mallet.visible=false;rt.oar.traverse(function(o){o.visible=true});rt.mallet.traverse(function(o){o.visible=true});opts.scene.add(rt.oar,rt.mallet);remoteTools.push(rt)}
+
+ if(!window.__rifBuildHash){window.__rifBuildHash="...";
+  try{var urls=performance.getEntriesByType("resource").map(function(e){return e.name}).filter(function(u){return u.indexOf(".js")>=0&&u.indexOf(location.origin)===0});
+  urls=Array.from(new Set(urls)).sort();
+  Promise.all(urls.map(function(u){return fetch(u).then(function(r){return r.text()}).catch(function(){return ""})})).then(function(texts){
+   var h=5381;texts.forEach(function(s){for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0});
+   window.__rifBuildHash=h.toString(16).padStart(8,"0");
+   var d=document.createElement("div");d.textContent="build "+window.__rifBuildHash+" ("+urls.length+" js)";
+   d.style.cssText="position:fixed;left:6px;bottom:6px;z-index:9999;font:11px monospace;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none";
+   document.body.appendChild(d);});}catch(e){}}
  var _rh1=new T(),_rh2=new T(),_rh3=new T();
  function updateRemoteHooks(nowMs){
   var rem=window.__rifRemotePlayers||{},idx=0;
@@ -1281,7 +1291,10 @@ function buildHookInventory(opts){
    var rt2=remoteTools[idx-1];
    if(rt2){var hl=rp.handL&&typeof rp.handL.x==="number"?rp.handL:null;
     var hx=hl?hl.x:rp.x+Math.sin(f)*0.25-Math.cos(f)*0.32,hy=hl?hl.y:(rp.y||0)+1.15,hz=hl?hl.z:rp.z+Math.cos(f)*0.25+Math.sin(f)*0.32;
-    var rowing=rp.row&&rp.row.active,swing=rp.demolish?Math.sin(nowMs/140)*0.7:0;
+    if(!rt2.sm)rt2.sm={x:hx,y:hy,z:hz};
+    var sk=1-Math.exp(-0.016*14);rt2.sm.x+=(hx-rt2.sm.x)*sk;rt2.sm.y+=(hy-rt2.sm.y)*sk;rt2.sm.z+=(hz-rt2.sm.z)*sk;
+    hx=rt2.sm.x;hy=rt2.sm.y;hz=rt2.sm.z;
+    var rowing=rp.row&&rp.row.active,swing=rp.demolish?Math.sin(nowMs/110)*1.1:0;
     rt2.oar.visible=rp.held==="oar"||!!rowing;
     rt2.mallet.visible=rp.held==="mallet"||!!rp.demolish;
     if(rt2.oar.visible){rt2.oar.position.set(hx,hy,hz);
@@ -1289,7 +1302,7 @@ function buildHookInventory(opts){
       rt2.oar.lookAt(_rh3.set(hx+rp.row.dx*1.6+Math.cos(f)*sw*0.5,hy-0.75+Math.max(0,sw)*0.35,hz+rp.row.dz*1.6-Math.sin(f)*sw*0.5));}
      else rt2.oar.lookAt(_rh3.set(hx+Math.sin(f)*1.6,hy-0.55,hz+Math.cos(f)*1.6));}
     if(rt2.mallet.visible){rt2.mallet.position.set(hx,hy+0.05,hz);
-     rt2.mallet.lookAt(_rh3.set(hx+Math.sin(f)*(0.7+swing*0.3),hy-0.25+swing*0.45,hz+Math.cos(f)*(0.7+swing*0.3)));}}
+     rt2.mallet.lookAt(_rh3.set(hx+Math.sin(f)*(0.7+swing*0.3),hy-0.35+swing*0.75,hz+Math.cos(f)*(0.7+swing*0.3)));}}
 
    var tx=show&&typeof hk.x==="number"?hk.x:rp.x+Math.sin(f)*2,tz=show&&typeof hk.z==="number"?hk.z:rp.z+Math.cos(f)*2;
    rh.handle.lookAt(_rh3.set(tx,_rh1.y,tz));
