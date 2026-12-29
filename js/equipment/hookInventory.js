@@ -99,7 +99,7 @@ function buildHookInventory(opts){
   var el=document.createElement("button");
   el.type="button";el.dataset.area=area;el.dataset.index=index;
   var sel=area==="hot"&&index===selected;
-  el.style.cssText="position:relative;width:52px;height:52px;border-radius:12px;border:0;cursor:pointer;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;background:"+(sel?"#f5b93f":"rgba(255,255,255,.14)")+";box-shadow:"+(sel?"0 0 0 2px rgba(255,255,255,.8)":"none");
+  el.style.cssText="touch-action:none;-webkit-user-select:none;user-select:none;position:relative;width:52px;height:52px;border-radius:12px;border:0;cursor:pointer;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;background:"+(sel?"#f5b93f":"rgba(255,255,255,.14)")+";box-shadow:"+(sel?"0 0 0 2px rgba(255,255,255,.8)":"none");
   if(s){
    el.title=itemDef(s.type).name+" × "+s.count;
    el.innerHTML="<span>"+itemDef(s.type).icon+"</span>"+(s.count>1?"<span style='position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:900;text-shadow:0 1px 2px #000'>"+s.count+"</span>":"");
@@ -107,15 +107,20 @@ function buildHookInventory(opts){
   el.innerHTML+="<span style='position:absolute;left:5px;top:2px;font-size:10px;font-weight:900;opacity:.65'>"+(area==="hot"?index+1:"")+"</span>";
   el.addEventListener("contextmenu",function(ev){ev.preventDefault();splitSlot(area,index);if(held)moveGhost(ev.clientX,ev.clientY,held.item)});
   el.addEventListener("pointerdown",function(ev){
-   if(ev.button!==0)return;
+   if(ev.button!==0&&ev.pointerType==="mouse")return;
+   ev.preventDefault();
+   try{el.setPointerCapture(ev.pointerId)}catch(e){}
    if(held){if(placeHeld({area:area,index:index}))ghost.style.display="none";return}
    var start={x:ev.clientX,y:ev.clientY},dragging=false,item=areaArr(area)[index];
    function mv(e2){
+    if(e2.pointerId!==ev.pointerId)return;
+    e2.preventDefault();
     if(!dragging&&Math.hypot(e2.clientX-start.x,e2.clientY-start.y)>7&&item)dragging=true;
     if(dragging)moveGhost(e2.clientX,e2.clientY,item);
    }
    function up(e2){
-    window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);
+    if(e2.pointerId!==ev.pointerId)return;
+    window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cancel);
     ghost.style.display="none";
     if(dragging){
      var t=document.elementFromPoint(e2.clientX,e2.clientY);
@@ -124,7 +129,10 @@ function buildHookInventory(opts){
      else throwFromSlot(area,index,e2.clientX,e2.clientY);
     }else if(area==="hot"){selected=index;render()}
    }
-   window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);
+   function cancel(e2){if(e2.pointerId!==ev.pointerId)return;
+    window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cancel);
+    ghost.style.display="none";}
+   window.addEventListener("pointermove",mv,{passive:false});window.addEventListener("pointerup",up);window.addEventListener("pointercancel",cancel);
   });
   return el;
  }
@@ -236,19 +244,19 @@ function buildHookInventory(opts){
 
  var state="idle"; // idle | windup | throw | pull
  var target=null,timer=0,fromPos=new T(),hookPos=new T(),lastTime=performance.now();
- var syncUntil=0,seed=0,throwDur=0.5,pullPhase=0,wakeTimer=0;
+ var syncUntil=0,seed=0,throwDur=0.5,pullPhase=0,wakeTimer=0,syncSeq=0;
  function setSync(phase,item,extra){
-  window.__rifHook=item?Object.assign({id:item.id,type:item.type,count:item.count||1,x:item.x,z:item.z,phase:phase},extra||{}):null;
+  window.__rifHook=item?Object.assign({id:item.id,type:item.type,count:item.count||1,x:item.x,z:item.z,y:item.g.position.y,phase:phase,seq:syncSeq,hx:hookPos.x,hy:hookPos.y,hz:hookPos.z},extra||{}):null;
   syncUntil=performance.now()+1200;
  }
  function throwAt(item){
-  state="windup";target=item;timer=0;item.hooked=true;item.thrown=false;item.sunk=false;item.inWater=false;if(window.__rifPhysics)window.__rifPhysics.deactivate(item);item.restY=null;item.restKind=null;
+  state="windup";target=item;timer=0;syncSeq++;item.hooked=true;item.thrown=false;item.sunk=false;item.inWater=false;if(window.__rifPhysics)window.__rifPhysics.deactivate(item);item.restY=null;item.restKind=null;
   seed=Math.random()*100;
   var p=opts.getPlayer(),dist=Math.hypot(item.x-p.x,item.z-p.z);
   throwDur=0.22+dist*0.02;faceTo(item.x,item.z,2500);
  }
  function finishPull(){
-  var item=target;state="idle";target=null;
+  var item=target;state="idle";target=null;item.netHoldUntil=performance.now()+3000;
   var left=addItem(item.type,item.count||1);
   item.hooked=false;
   if(left>0){
@@ -342,7 +350,7 @@ function buildHookInventory(opts){
   item.g.position.set(p.x,startY,p.z);
   var gy=surfaceY(tgt.x,tgt.z,performance.now()/1000,startY).y+0.3;
   var flight=0.55+tgt.dist*0.075;
-  item.thrown=true;item.thrownByMe=true;item.settling=null;item.restY=null;item.restKind=null;item.restRot=null;item.sunk=false;item.inWater=false;
+  syncSeq++;item.thrown=true;item.thrownByMe=true;item.netHoldUntil=performance.now()+4000;item.settling=null;item.restY=null;item.restKind=null;item.restRot=null;item.sunk=false;item.inWater=false;
   item.vel={x:(tgt.x-p.x)/flight,y:(gy-startY+0.5*GRAV*flight*flight)/flight,z:(tgt.z-p.z)/flight};
   var spinK=2.2/Math.sqrt(item.weight||2);
   item.spin={x:(Math.random()-0.5)*11*spinK,y:(Math.random()-0.5)*7*spinK,z:(Math.random()-0.5)*11*spinK};
@@ -468,7 +476,7 @@ function buildHookInventory(opts){
  }
  function freezeRest(item,kind,y){
   var g=item.g;
-  item.thrown=false;item.thrownByMe=false;item.settling=null;item.pushVel={x:0,z:0};item.inWater=false;item.vel=null;
+  item.thrown=false;item.thrownByMe=false;item.netHoldUntil=performance.now()+3000;item.settling=null;item.pushVel={x:0,z:0};item.inWater=false;item.vel=null;
   item.restKind=kind;item.restY=kind==="raft"?y-(opts.getRaft?opts.getRaft().y:0)
    :kind==="water"?0.02+(1-(item.buoyancy===undefined?0.8:item.buoyancy))*0.34:y;
   item.restRot={x:g.rotation.x,y:g.rotation.y,z:g.rotation.z};
@@ -509,7 +517,7 @@ function buildHookInventory(opts){
       // старую фиксацию покоя не применяем, только помечаем для сети
       pi.wasInWater=false;
       if(!pi.physSettled){
-       pi.physSettled=true;pi.thrown=false;pi.thrownByMe=false;
+       pi.physSettled=true;pi.thrown=false;pi.thrownByMe=false;pi.netHoldUntil=performance.now()+3000;
        pi.restKind="phys";pi.restY=pi.g.position.y;
        pi.restRot={x:pi.g.rotation.x,y:pi.g.rotation.y,z:pi.g.rotation.z};
        if(kindP==="sunk")pi.sunk=true;
@@ -681,10 +689,66 @@ function buildHookInventory(opts){
   if(!physInited){physInited=true;P.init({heightAt:typeof G8==="function"?G8:null,colliders:opts.colliders})}
   return P.ready;
  }
+
+ // ---------- чужие крюки: рукоять, наконечник, верёвка, звуки ----------
+ var remoteHooks=[];
+ for(var rhi=0;rhi<3;rhi++){
+  var rh={handle:handleGroup.clone(),tip:hookGroup.clone(),segs:[]};
+  rh.handle.visible=false;rh.tip.visible=false;opts.scene.add(rh.handle,rh.tip);
+  for(var rsi=0;rsi<14;rsi++){var rseg=new V1(new X9(0.017,0.017,1,5),ropeMat);rseg.visible=false;opts.scene.add(rseg);rh.segs.push(rseg)}
+  remoteHooks.push(rh);
+ }
+ var _rh1=new T(),_rh2=new T(),_rh3=new T();
+ function updateRemoteHooks(nowMs){
+  var rem=window.__rifRemotePlayers||{},idx=0;
+  for(var rid in rem){
+   if(idx>=remoteHooks.length)break;
+   var rp=rem[rid],rh=remoteHooks[idx++];
+   var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<700;
+   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="pull");
+   rh.handle.visible=!!fresh;rh.tip.visible=!!show;
+   if(!fresh){rh.segs.forEach(function(s){s.visible=false});continue}
+   var f=rp.f||0;
+   _rh1.set(rp.x+Math.sin(f)*0.35,(rp.y||0)+1.05,rp.z+Math.cos(f)*0.35); // рука примерно
+   rh.handle.position.copy(_rh1);
+   var tx=show&&typeof hk.x==="number"?hk.x:rp.x+Math.sin(f)*2,tz=show&&typeof hk.z==="number"?hk.z:rp.z+Math.cos(f)*2;
+   rh.handle.lookAt(_rh3.set(tx,_rh1.y,tz));
+   if(!show){rh.segs.forEach(function(s){s.visible=false});continue}
+   if(hk.phase==="windup")_rh2.copy(_rh1).add(_rh3.set(Math.sin(f)*0.55,0.12*Math.sin(nowMs/90),Math.cos(f)*0.55));
+   else if(typeof hk.hx==="number")_rh2.set(hk.hx,hk.hy,hk.hz);
+   else _rh2.set(tx,(hk.y||0)+0.32,tz);
+   rh.tip.position.copy(_rh2);
+   rh.tip.lookAt(_rh3.set(tx,_rh2.y,tz));
+   var sag=hk.phase==="pull"?0.05:0.02;
+   for(var si=0;si<rh.segs.length;si++){
+    var s2=rh.segs[si];s2.visible=hk.phase!=="windup";
+    ropePoint(_rh1,_rh2,si/rh.segs.length,_a,{sag:sag});
+    ropePoint(_rh1,_rh2,(si+1)/rh.segs.length,_b,{sag:sag});
+    _m.addVectors(_a,_b).multiplyScalar(0.5);_d.subVectors(_b,_a);
+    s2.position.copy(_m);s2.scale.set(1,Math.max(_d.length(),0.001),1);
+    s2.quaternion.setFromUnitVectors(_up,_d.normalize());
+   }
+  }
+  for(;idx<remoteHooks.length;idx++){var rh2=remoteHooks[idx];rh2.handle.visible=false;rh2.tip.visible=false;rh2.segs.forEach(function(s){s.visible=false})}
+ }
+ window.__rifHookSfx=function(kind,x,z){
+  var pp=opts.getPlayer(),dist=Math.hypot(x-pp.x,z-pp.z);
+  if(dist>30)return;
+  var vol=Math.max(0.08,1/(1+dist*0.22)),a=audio();if(!a||!a.ctx)return;
+  if(kind==="shoot"){
+   a.burst({buf:a.whiteBuf,type:"bandpass",freq:3200,freqEnd:900,q:2.2,dur:0.22,gain:0.3*vol,attack:0.005,pan:0});
+   a.tone({freq:240,freqEnd:90,dur:0.09,gain:0.08*vol,type:"triangle",pan:0});
+  }else if(kind==="catch"){
+   a.tone({freq:1900,freqEnd:1100,dur:0.14,gain:0.05*vol,type:"square",filterFreq:2600,pan:0});
+   a.burst({buf:a.pinkBuf,type:"lowpass",freq:700,q:0.6,dur:0.12,gain:0.12*vol,attack:0.004,pan:0});
+  }else if(kind==="drag"){
+   a.burst({buf:a.pinkBuf,type:"bandpass",freq:750,freqEnd:420,q:0.8,dur:0.28,gain:0.16*vol,attack:0.05,pan:0});
+  }
+ };
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
   var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();
-  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
+  if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
   if(state==="idle"){
@@ -702,7 +766,7 @@ function buildHookInventory(opts){
    var mz2=updateHandle(hand,_d,0.12*Math.sin(wt*Math.PI));
    hookPos.copy(mz2);hookGroup.position.copy(hookPos);
    hookGroup.lookAt(_m.set(target.x,target.g.position.y+0.3,target.z));
-   drawRope(mz2,hookTop(_a),false,{});
+   drawRope(mz2,hookTop(_a),false,{});setSync("windup",target);
    if(wt>=1){state="throw";timer=0;fromPos.copy(mz2);recoil=0.16;sfxShot()}
   }else if(state==="throw"&&target){
    faceTo(target.x,target.z,600);
@@ -718,7 +782,7 @@ function buildHookInventory(opts){
    var out=fromPos.distanceTo(hookPos);
    reelCoil.forEach(function(r,i){r.visible=out<HOOK_RANGE*(0.2+i*0.27)});
    drawRope(mz3,hookTop(_b),true,{sag:0.06*(1-tt),wave:0.05*(1-tt),waveFreq:16,waveTurns:3,time:now});
-   setSync("pull",target);
+   setSync("shoot",target);
    if(tt>=1){state="pull";pullPhase=0;recoil=0.08;dragAcc=0;
     var catchWater=groundY(target.x,target.z,now).water;
     sfxCatch(target,catchWater);
