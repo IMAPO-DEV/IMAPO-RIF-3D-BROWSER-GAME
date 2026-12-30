@@ -1,7 +1,7 @@
 function buildSnapshotSender(S,W0,i7,zX,yB,g$,U7,A8,U8,Q1,F8,getLoot){
  let lastSent=0;
- return ()=>{if(W0.phase!=="room"||!W0.isLeader)return;
-  let now=Date.now();if(now-lastSent<100)return;lastSent=now;
+ return (force)=>{if(W0.phase!=="room"||!W0.isLeader)return;
+  let now=Date.now();if(!force&&now-lastSent<100)return;lastSent=now;
   let clothing={};for(let[L,I]of i7)clothing[L]={...I};
   g$({type:"control",version:U7,paused:S.d7,weather:A8.current,hour:U8.current,autoplay:Q1.current,
    clothing:clothing,tiles:window.__rifRaftTiles||null,

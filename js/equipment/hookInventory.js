@@ -1281,7 +1281,7 @@ function buildHookInventory(opts){
    if(idx>=remoteHooks.length)break;
    var rp=rem[rid],rh=remoteHooks[idx++];
    var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<700;
-   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="throw"||hk.phase==="pull");
+   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="throw"||hk.phase==="pull");
    rh.handle.visible=!!fresh;rh.tip.visible=!!fresh;
    if(!fresh){rh.segs.forEach(function(s){s.visible=false});var rt3=remoteTools[idx-1];if(rt3){rt3.oar.visible=false;rt3.mallet.visible=false}continue}
    var f=rp.f||0;
