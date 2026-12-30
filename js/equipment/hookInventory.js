@@ -1234,11 +1234,10 @@ function buildHookInventory(opts){
   return m[type]||0.3;
  }
  function showThrowPreview(cx,cy,type){
-  var rawTgt=screenToGround(cx,cy),p=opts.getPlayer();
-  if(!dragPreview||dragPreview.cx!==cx||dragPreview.cy!==cy){var keep=dragPreview;dragPreview={cx:cx,cy:cy,sx:keep?keep.sx:rawTgt.x,sz:keep?keep.sz:rawTgt.z}}
-  dragPreview.sx+=(rawTgt.x-dragPreview.sx)*0.35;dragPreview.sz+=(rawTgt.z-dragPreview.sz)*0.35;
-  var tgt={x:dragPreview.sx,z:dragPreview.sz,dist:Math.hypot(dragPreview.sx-p.x,dragPreview.sz-p.z)};
-  if(tgt.dist>0.6)faceTo(tgt.x,tgt.z,400);
+  var p=opts.getPlayer(),tgt;
+  if(type===undefined&&dragPreview&&typeof dragPreview.tx==="number"){tgt={x:dragPreview.tx,z:dragPreview.tz,dist:Math.hypot(dragPreview.tx-p.x,dragPreview.tz-p.z)}}
+  else{tgt=screenToGround(cx,cy);dragPreview={cx:cx,cy:cy,tx:tgt.x,tz:tgt.z}}
+  faceTo(tgt.x,tgt.z,400);
   var startY=p.y+1.25,now=performance.now()/1000;
   var gy=surfaceY(tgt.x,tgt.z,now,startY).y+halfHOf(type);
   var flight=0.55+tgt.dist*0.075,effG=physReady()?9.81:GRAV;
