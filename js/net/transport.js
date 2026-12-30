@@ -1,17 +1,33 @@
-function netSend(net,msg){window.__rifNet=net;if(net.ws&&net.ws.readyState===WebSocket.OPEN){if((msg.type==="snapshot"||msg.type==="input")&&net.ws.bufferedAmount>32768)return;try{net.ws.send(JSON.stringify(msg))}catch{}}}
-async function wakeNetServer(url){try{let k=new AbortController,C=window.setTimeout(()=>k.abort(),65000);try{await fetch(url,{signal:k.signal})}finally{window.clearTimeout(C)}}catch{}}
-function openNetSocket(url,handlers){let ws=new WebSocket(url),opened=!1,timer=window.setTimeout(()=>{if(!opened)try{ws.close()}catch{}},20000);ws.onopen=()=>{opened=!0,window.clearTimeout(timer),handlers.onOpen()};ws.onmessage=(m)=>{try{handlers.onMessage(JSON.parse(String(m.data)))}catch{}};ws.onerror=()=>{if(!opened)window.clearTimeout(timer);handlers.onError()};ws.onclose=()=>{window.clearTimeout(timer),handlers.onClose()};return ws}
 
-;(function(){let ping=null,lastPong=0,sentAt=0;
-window.__rifPong=function(ts){ping=Math.round(performance.now()-ts);lastPong=performance.now()};
-let el=null;
-function ensure(){if(el)return el;el=document.createElement('div');
-el.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9999;padding:4px 8px;border-radius:8px;background:rgba(8,28,38,.55);color:#fff;font:600 12px Nunito,sans-serif;pointer-events:none;backdrop-filter:blur(6px)';
-document.body.appendChild(el);return el}
-setInterval(function(){let net=window.__rifNet;if(!net||!net.ws||net.ws.readyState!==WebSocket.OPEN){if(el)el.style.display='none';return}
-sentAt=performance.now();try{net.ws.send(JSON.stringify({type:'event',kind:'ping',t:sentAt}))}catch{}
-let q=Math.round(net.ws.bufferedAmount/1024);
-let age=window.__rifSnapAt?Math.round(performance.now()-window.__rifSnapAt):null;
-let e=ensure();e.style.display='block';
-e.textContent='пинг '+(ping===null?'…':ping+' мс')+' · очередь '+q+' КБ'+(age!==null&&!net.isHost?' · снапшот '+age+' мс назад':'');
-e.style.color=(ping!==null&&ping>300)||q>32?'#ffb3ab':'#fff';},1000);})();
+function netSend(net,msg){if(net.ws&&net.ws.readyState===WebSocket.OPEN)try{net.ws.send(JSON.stringify(msg))}catch{}}
+async function wakeNetServer(url){try{let k=new AbortController,C=window.setTimeout(()=>k.abort(),65000);try{await fetch(url,{signal:k.signal})}finally{window.clearTimeout(C)}}catch{}}
+function loadColyseus(){if(window.Colyseus)return Promise.resolve();if(window.__rifColyseusLoading)return window.__rifColyseusLoading;
+ return window.__rifColyseusLoading=new Promise((res,rej)=>{let s=document.createElement("script");
+  s.src="https://unpkg.com/colyseus.js@0.16.19/dist/colyseus.js";s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)})}
+function openNetSocket(url,handlers){
+ let room=null,closed=false,queue=[];
+ let ws={readyState:1,close(){if(closed)return;closed=true;ws.readyState=3;if(room)try{room.leave()}catch{}handlers.onClose()},
+  send(raw){let m;try{m=JSON.parse(raw)}catch{return}
+   if(m.type==="create"||m.type==="join"){joinRoom(m);return}
+   if(room)room.send(m.type,m);else queue.push(m)}};
+ async function joinRoom(m){
+  try{await loadColyseus();let client=new window.Colyseus.Client(url);
+   if(m.type==="create"){let code="";let chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    for(let i=0;i<4;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+    room=await client.create("rif",{name:m.name,version:m.version,code:code})}
+   else{let code=String(m.code||"").trim().toUpperCase(),rooms=await client.getAvailableRooms("rif");
+    let found=rooms.find(r=>r.metadata&&r.metadata.code===code);
+    if(!found){handlers.onMessage({type:"error",error:"room_not_found"});return}
+    room=await client.joinById(found.roomId,{name:m.name,version:m.version})}
+   if(closed){try{room.leave()}catch{}return}
+   room.onMessage("*",(type,msg)=>handlers.onMessage(Object.assign({type:type},msg||{})));
+   room.onLeave(()=>{if(!closed){closed=true;ws.readyState=3;handlers.onClose()}});
+   room.onError(()=>handlers.onError());
+   for(let q of queue)room.send(q.type,q);queue=[];
+   room.send("ready",{});
+  }catch(e){let msg=String(e&&e.message||e);
+   if(/version/i.test(msg))handlers.onMessage({type:"error",error:"version_mismatch"});
+   else if(/full|max/i.test(msg))handlers.onMessage({type:"error",error:"room_full"});
+   else handlers.onError()}}
+ setTimeout(()=>{if(!closed)handlers.onOpen()},0);
+ return ws}
