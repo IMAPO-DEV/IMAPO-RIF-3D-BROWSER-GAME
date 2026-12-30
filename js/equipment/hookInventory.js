@@ -1281,8 +1281,8 @@ function buildHookInventory(opts){
    if(idx>=remoteHooks.length)break;
    var rp=rem[rid],rh=remoteHooks[idx++];
    var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<700;
-   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="pull");
-   rh.handle.visible=!!fresh;rh.tip.visible=!!show;
+   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="throw"||hk.phase==="pull");
+   rh.handle.visible=!!fresh;rh.tip.visible=!!fresh;
    if(!fresh){rh.segs.forEach(function(s){s.visible=false});var rt3=remoteTools[idx-1];if(rt3){rt3.oar.visible=false;rt3.mallet.visible=false}continue}
    var f=rp.f||0;
    if(rp.hand&&typeof rp.hand.x==="number")_rh1.set(rp.hand.x,rp.hand.y,rp.hand.z);
@@ -1306,7 +1306,7 @@ function buildHookInventory(opts){
 
    var tx=show&&typeof hk.x==="number"?hk.x:rp.x+Math.sin(f)*2,tz=show&&typeof hk.z==="number"?hk.z:rp.z+Math.cos(f)*2;
    rh.handle.lookAt(_rh3.set(tx,_rh1.y,tz));
-   if(!show){rh.segs.forEach(function(s){s.visible=false});continue}
+   if(!show){rh.segs.forEach(function(s){s.visible=false});rh.tip.position.set(_rh1.x+Math.sin(f)*0.55,_rh1.y+0.05,_rh1.z+Math.cos(f)*0.55);rh.tip.lookAt(_rh3.set(_rh1.x+Math.sin(f)*2,_rh1.y+0.05,_rh1.z+Math.cos(f)*2));continue}
    if(hk.phase==="windup")_rh2.copy(_rh1).add(_rh3.set(Math.sin(f)*0.55,0.12*Math.sin(nowMs/90),Math.cos(f)*0.55));
    else if(typeof hk.hx==="number")_rh2.set(hk.hx,hk.hy,hk.hz);
    else _rh2.set(tx,(hk.y||0)+0.32,tz);
@@ -1340,7 +1340,7 @@ function buildHookInventory(opts){
  };
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
-  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();
+  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();window.__rifDemolish=demolish?{gx:demolish.gx,gz:demolish.gz,frac:Math.min(1,demolish.t/5)}:null;
   if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);updateBuild(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
