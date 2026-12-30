@@ -3,10 +3,10 @@ function netSend(net,msg){if(net.ws&&net.ws.readyState===WebSocket.OPEN)try{net.
 async function wakeNetServer(url){try{let k=new AbortController,C=window.setTimeout(()=>k.abort(),65000);try{await fetch(url,{signal:k.signal})}finally{window.clearTimeout(C)}}catch{}}
 function loadColyseus(){if(window.Colyseus)return Promise.resolve();if(window.__rifColyseusLoading)return window.__rifColyseusLoading;
  return window.__rifColyseusLoading=new Promise((res,rej)=>{let s=document.createElement("script");
-  s.src="https://unpkg.com/colyseus.js@0.16.19/dist/colyseus.js";s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)})}
+  s.src="https://cdn.jsdelivr.net/npm/colyseus.js@0.16.19/dist/colyseus.js";s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)})}
 function openNetSocket(url,handlers){
  let room=null,closed=false,queue=[];
- let ws={readyState:1,close(){if(closed)return;closed=true;ws.readyState=3;if(room)try{room.leave()}catch{}handlers.onClose()},
+ let ws={readyState:1,close(){closed=true;ws.readyState=3;if(room)try{room.leave()}catch{}handlers.onClose()},
   send(raw){let m;try{m=JSON.parse(raw)}catch{return}
    if(m.type==="create"||m.type==="join"){joinRoom(m);return}
    if(room)room.send(m.type,m);else queue.push(m)}};
