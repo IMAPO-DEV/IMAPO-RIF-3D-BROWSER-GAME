@@ -21,7 +21,7 @@ function openNetSocket(url,handlers){
    else{let code=String(m.code||"").trim();
     console.log("[rif net] join code",code);
     let httpUrl=url.replace(/^wss:/,"https:").replace(/^ws:/,"http:");
-    let resp=await fetch(httpUrl+"/matchmake/rif");
+    let resp=await fetch(httpUrl+"/rooms");
     let rooms=await resp.json();
     console.log("[rif net] rooms",rooms);
     let found=(Array.isArray(rooms)?rooms:[]).find(r=>r.metadata&&String(r.metadata.code)===code);
