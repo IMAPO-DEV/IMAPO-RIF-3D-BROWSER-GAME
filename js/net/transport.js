@@ -3,7 +3,7 @@ function netSend(net,msg){if(net.ws&&net.ws.readyState===WebSocket.OPEN)try{net.
 async function wakeNetServer(url){try{let k=new AbortController,C=window.setTimeout(()=>k.abort(),65000);try{await fetch(url,{signal:k.signal})}finally{window.clearTimeout(C)}}catch{}}
 function loadColyseus(){if(window.Colyseus)return Promise.resolve();if(window.__rifColyseusLoading)return window.__rifColyseusLoading;
  return window.__rifColyseusLoading=new Promise((res,rej)=>{let s=document.createElement("script");
-  s.src="https://cdn.jsdelivr.net/npm/colyseus.js@0.16.19/dist/colyseus.js";s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)})}
+  s.src="https://unpkg.com/colyseus.js@0.16.19/dist/colyseus.js";s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)})}
 function openNetSocket(url,handlers){
  let room=null,closed=false,queue=[];
  let ws={readyState:1,close(){closed=true;ws.readyState=3;if(room)try{room.leave()}catch{}handlers.onClose()},
@@ -12,8 +12,8 @@ function openNetSocket(url,handlers){
    if(room)room.send(m.type,m);else queue.push(m)}};
  async function joinRoom(m){
   try{await loadColyseus();let client=new window.Colyseus.Client(url);
-   if(m.type==="create"){let code="";let chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    for(let i=0;i<4;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+   if(m.type==="create"){let code="";
+    for(let i=0;i<6;i++)code+=Math.floor(Math.random()*10);
     room=await client.create("rif",{name:m.name,version:m.version,code:code})}
    else{let code=String(m.code||"").trim().toUpperCase(),rooms=await client.getAvailableRooms("rif");
     let found=rooms.find(r=>r.metadata&&r.metadata.code===code);
