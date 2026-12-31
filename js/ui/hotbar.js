@@ -1,1 +1,0 @@
-var CB=0.55,LB=[{icon:_U,label:"Топор"},{icon:PU,label:"Молоток"},{icon:wU,label:"Рыба"},{icon:FU,label:"Яблоко"},{icon:DZ,label:"Вода"},{icon:BU,label:"Рюкзак"}];

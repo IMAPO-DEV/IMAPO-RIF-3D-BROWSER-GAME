@@ -1,1 +1,0 @@
-var qX=Math.cos(vJ),DX=Math.sin(vJ);function _Z(Q,$){return{x:p8.x+Q*qX+$*DX,z:p8.z-Q*DX+$*qX}}function y$(Q,$){let J=Q-p8.x,E=$-p8.z;return{x:J*qX-E*DX,z:J*DX+E*qX}}
