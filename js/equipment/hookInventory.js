@@ -925,7 +925,7 @@ function buildHookInventory(opts){
 
  // ---------- строительство и разбор плиток плота ----------
  var buildPointer=null,buildTarget=null,demolish=null,tileActSeq=0,buildRot=0,rotPressT=1,rotSpinFrom=0,rotSpinTo=0;
- var ghostMat=new HQ({color:0x51ff7a,transparent:true,opacity:0.45,depthWrite:false,side:2});
+ var ghostMat=new HQ({color:0x51ff7a,transparent:true,opacity:0.45,depthWrite:false,depthTest:false,side:2,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
  var tileGhost=new O6();
  var ghostDeck=new V1(new j9(1.44,0.14,1.44),ghostMat);ghostDeck.renderOrder=21;tileGhost.add(ghostDeck);
  var ghostPost=new V1(new j9(0.09,2.3,0.09),ghostMat);ghostPost.position.set(0.45,1.15,-0.45);ghostPost.renderOrder=21;tileGhost.add(ghostPost);
@@ -1165,7 +1165,7 @@ function buildHookInventory(opts){
   tileGhost.visible=showGhost;
   if(showGhost){
    var w=buildTarget.world,r=opts.getRaft();
-   tileGhost.position.set(w.x,w.y-0.05,w.z);
+   tileGhost.position.set(w.x,w.y+0.03,w.z);
    tileGhost.rotation.set(r.rx||0,r.ry||0,r.rz||0);
    ghostMat.color.setHex(buildTarget.mode==="demolish"?0xff4444:0x51ff7a);
    ghostPost.visible=(type==="lanternTile")||(buildTarget.mode==="demolish"&&buildTarget.tile&&buildTarget.tile.type==="lantern");
@@ -1223,10 +1223,10 @@ function buildHookInventory(opts){
  var previewDots=[],previewRing=null,dragPreview=null;
  for(var pdi=0;pdi<24;pdi++){
   var pdm=new V1(new K6(0.045,8,6),new HQ({color:0xffe9a8,transparent:true,opacity:0.95,depthWrite:false,depthTest:false}));
-  pdm.visible=false;pdm.renderOrder=20;opts.scene.add(pdm);previewDots.push(pdm);
+  pdm.visible=false;pdm.renderOrder=30;pdm.frustumCulled=false;opts.scene.add(pdm);previewDots.push(pdm);
  }
  previewRing=new V1(new HZ(0.3,0.42,32),new HQ({color:0xffd34d,transparent:true,opacity:0.95,depthWrite:false,depthTest:false,side:2}));
- previewRing.rotation.x=-Math.PI/2;previewRing.visible=false;previewRing.renderOrder=20;opts.scene.add(previewRing);
+ previewRing.rotation.x=-Math.PI/2;previewRing.visible=false;previewRing.renderOrder=30;previewRing.frustumCulled=false;opts.scene.add(previewRing);
  function hideThrowPreview(){dragPreview=null;previewDots.forEach(function(d){d.visible=false});if(previewRing)previewRing.visible=false}
  function halfHOf(type){
   if(window.__rifPhysics&&window.__rifPhysics.halfH)return window.__rifPhysics.halfH(type);
@@ -1234,9 +1234,8 @@ function buildHookInventory(opts){
   return m[type]||0.3;
  }
  function showThrowPreview(cx,cy,type){
-  var p=opts.getPlayer(),tgt;
-  if(type===undefined&&dragPreview&&typeof dragPreview.tx==="number"){tgt={x:dragPreview.tx,z:dragPreview.tz,dist:Math.hypot(dragPreview.tx-p.x,dragPreview.tz-p.z)}}
-  else{tgt=screenToGround(cx,cy);dragPreview={cx:cx,cy:cy,tx:tgt.x,tz:tgt.z}}
+  dragPreview={cx:cx,cy:cy};
+  var tgt=screenToGround(cx,cy),p=opts.getPlayer();
   faceTo(tgt.x,tgt.z,400);
   var startY=p.y+1.25,now=performance.now()/1000;
   var gy=surfaceY(tgt.x,tgt.z,now,startY).y+halfHOf(type);
@@ -1282,8 +1281,8 @@ function buildHookInventory(opts){
    if(idx>=remoteHooks.length)break;
    var rp=rem[rid],rh=remoteHooks[idx++];
    var hk=rp&&rp.hook,fresh=rp&&nowMs-rp.rt<700;
-   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="throw"||hk.phase==="pull");
-   rh.handle.visible=!!fresh;rh.tip.visible=!!fresh;
+   var show=fresh&&hk&&(hk.phase==="windup"||hk.phase==="shoot"||hk.phase==="pull");
+   rh.handle.visible=!!fresh;rh.tip.visible=!!show;
    if(!fresh){rh.segs.forEach(function(s){s.visible=false});var rt3=remoteTools[idx-1];if(rt3){rt3.oar.visible=false;rt3.mallet.visible=false}continue}
    var f=rp.f||0;
    if(rp.hand&&typeof rp.hand.x==="number")_rh1.set(rp.hand.x,rp.hand.y,rp.hand.z);
@@ -1307,7 +1306,7 @@ function buildHookInventory(opts){
 
    var tx=show&&typeof hk.x==="number"?hk.x:rp.x+Math.sin(f)*2,tz=show&&typeof hk.z==="number"?hk.z:rp.z+Math.cos(f)*2;
    rh.handle.lookAt(_rh3.set(tx,_rh1.y,tz));
-   if(!show){rh.segs.forEach(function(s){s.visible=false});rh.tip.position.set(_rh1.x+Math.sin(f)*0.55,_rh1.y+0.05,_rh1.z+Math.cos(f)*0.55);rh.tip.lookAt(_rh3.set(_rh1.x+Math.sin(f)*2,_rh1.y+0.05,_rh1.z+Math.cos(f)*2));continue}
+   if(!show){rh.segs.forEach(function(s){s.visible=false});continue}
    if(hk.phase==="windup")_rh2.copy(_rh1).add(_rh3.set(Math.sin(f)*0.55,0.12*Math.sin(nowMs/90),Math.cos(f)*0.55));
    else if(typeof hk.hx==="number")_rh2.set(hk.hx,hk.hy,hk.hz);
    else _rh2.set(tx,(hk.y||0)+0.32,tz);
@@ -1341,7 +1340,7 @@ function buildHookInventory(opts){
  };
  function update(){
   var nowMs=performance.now(),dt=Math.min((nowMs-lastTime)/1000,0.05);lastTime=nowMs;
-  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();window.__rifDemolish=demolish?{gx:demolish.gx,gz:demolish.gz,frac:Math.min(1,demolish.t/5)}:null;
+  var now=nowMs/1000,hand=opts.getHand(),p=opts.getPlayer();window.__rifHand={x:hand.x,y:hand.y,z:hand.z};var _hl=opts.getHandL?opts.getHandL():null;window.__rifHandL=_hl?{x:_hl.x,y:_hl.y,z:_hl.z}:null;window.__rifHeld=activeType();
   if(opts.getRaft)window.__rifRaftY=opts.getRaft().y;updateThrown(dt,now);updateRemoteHooks(nowMs);if(dragPreview)showThrowPreview(dragPreview.cx,dragPreview.cy);updateOar(dt,now);updateBuild(dt,now);if(!opts.isPaused())collidePlayerLoot(dt,now);
   recoil*=Math.exp(-dt*7);
   var facing=window.__rifFacing||0;
@@ -1389,7 +1388,7 @@ function buildHookInventory(opts){
    var step=Math.min(4.6*pulse*dt,dist);
    if(dist>0.05){target.x+=dx/dist*step;target.z+=dz/dist*step}
    dragAcc+=step;
-   if(dragAcc>0.38){dragAcc=0;sfxDrag(surfaceY(target.x,target.z,now,target.g.position.y+1).kind,target,step/Math.max(dt,0.001))}
+   if(dragAcc>0.38){dragAcc=0;var dk=surfaceY(target.x,target.z,now,target.g.position.y+1).kind;sfxDrag(dk,target,step/Math.max(dt,0.001));if(dk==="water")splash(target.x,target.g.position.y,target.z,0.9)}
    target.g.position.x=target.x;target.g.position.z=target.z;
    var pullSurf=surfaceY(target.x,target.z,now,target.g.position.y+1);
    var pullY=pullSurf.kind==="water"
