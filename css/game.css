@@ -1469,3 +1469,15 @@ canvas {
  .rif-toggles{top:8px;right:8px}
  .rif-toggles button{width:44px;height:44px}
 }
+
+/* mobile fixes: unified 8px margins, controls clear of hotbar, modal centered */
+@media (max-width:639px){
+ .rif-hotbar-wrap{left:8px;right:8px;transform:none}
+ .rif-hotbar{width:100%;justify-content:space-between}
+ .rif-hotbar button{flex:1 1 0;width:auto;height:44px}
+ .rif-joystick{left:8px;bottom:88px}
+ .rif-voice{left:120px;bottom:88px}
+ .rif-jump{right:8px;bottom:88px}
+ .rif-panel.rif-open{top:50%!important;bottom:auto!important;transform:translateY(-50%)}
+ .rif-panel.rif-open>div{max-height:calc(84dvh - 56px)!important}
+}
