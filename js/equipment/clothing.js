@@ -1,0 +1,1 @@
+var YQ=[{id:"teal",label:"Бирюзовая",hue:0},{id:"blue",label:"Синяя",hue:0.09},{id:"green",label:"Зелёная",hue:-0.14},{id:"purple",label:"Фиолетовая",hue:0.17},{id:"lime",label:"Лаймовая",hue:-0.32},{id:"magenta",label:"Малиновая",hue:0.28},{id:"orange",label:"Оранжевая",hue:-0.45}];

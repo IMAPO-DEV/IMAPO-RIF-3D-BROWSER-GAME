@@ -1,0 +1,1 @@
+function _A(Q){let $=U0(Q.text.match(/[аеёиоуыэюя]/gi)?.length??4,2,26);return{...{cheer:{kind:"action",pitchK:1.08,speedK:1.12},philo:{kind:"statement",pitchK:0.82,speedK:0.76},scared:{kind:"scared",pitchK:0.98,speedK:1.38},hungry:{kind:"idle",pitchK:0.94,speedK:0.9},sea:{kind:"statement",pitchK:1,speedK:1}}[Q.mood],syllables:$,question:Q.text.trim().endsWith("?")}}

@@ -1,0 +1,1 @@
+function buildCameraFollow(ak,getY,U0,R9,M6,x1,C9,N9,i6){return (k)=>{ak.set(getY().x*0.72+2.2,U0(R9.y,0,2.4)*0.16,getY().z*0.72-0.6),M6.lerp(ak,Math.min(1,k*2.1));let U1=x1.current;C9.position.set(M6.x+U1*0.56,U1*0.82+M6.y,M6.z+U1*0.56),C9.lookAt(M6.x,0.4+M6.y,M6.z),N9.position.set(M6.x,0,M6.z),i6.position.set(M6.x,0,M6.z)}}

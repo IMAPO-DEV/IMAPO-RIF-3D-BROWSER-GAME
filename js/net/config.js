@@ -1,0 +1,1 @@
+var MA="https://imapo-rif-colyseus-server-frankfurt.onrender.com",FA=MA+"/health",VA="wss://imapo-rif-colyseus-server-frankfurt.onrender.com",NQ={phase:"idle",code:null,isHost:!1,players:[],myId:null,error:null,notice:null};

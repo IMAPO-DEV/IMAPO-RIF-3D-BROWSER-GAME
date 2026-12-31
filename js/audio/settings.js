@@ -1,0 +1,1 @@
+var TJ={enabled:!0,master:0.8,ocean:0.8,steps:0.85,voice:0.8};
