@@ -1266,15 +1266,6 @@ function buildHookInventory(opts){
  var remoteTools=[];
  for(var rti=0;rti<3;rti++){var rt={oar:oarGroup.clone(),mallet:malletGroup.clone()};rt.oar.visible=false;rt.mallet.visible=false;rt.oar.traverse(function(o){o.visible=true});rt.mallet.traverse(function(o){o.visible=true});opts.scene.add(rt.oar,rt.mallet);remoteTools.push(rt)}
 
- if(!window.__rifBuildHash){window.__rifBuildHash="...";
-  try{var urls=performance.getEntriesByType("resource").map(function(e){return e.name}).filter(function(u){return u.indexOf(".js")>=0&&u.indexOf(location.origin)===0});
-  urls=Array.from(new Set(urls)).sort();
-  Promise.all(urls.map(function(u){return fetch(u).then(function(r){return r.text()}).catch(function(){return ""})})).then(function(texts){
-   var h=5381;texts.forEach(function(s){for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0});
-   window.__rifBuildHash=h.toString(16).padStart(8,"0");
-   var d=document.createElement("div");d.textContent="build "+window.__rifBuildHash+" ("+urls.length+" js)";
-   d.style.cssText="position:fixed;left:6px;bottom:6px;z-index:9999;font:11px monospace;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none";
-   document.body.appendChild(d);});}catch(e){}}
  var _rh1=new T(),_rh2=new T(),_rh3=new T();
  function updateRemoteHooks(nowMs){
   var rem=window.__rifRemotePlayers||{},idx=0;
