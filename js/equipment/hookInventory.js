@@ -456,29 +456,37 @@ function buildHookInventory(opts){
 
  // ---------- звуки крюка ----------
  function audio(){var a=opts.getAudio?opts.getAudio():null;if(a&&a.ctx&&a.ctx.state==="suspended")a.ctx.resume();return a}
- function sfxRowCatch(){
+ var __sfxSeq=0,__sfxRemote=false;window.__rifSfxEvents=[];
+ function emitSfx(kind,x,z,extra){if(__sfxRemote)return;var p=opts.getPlayer();window.__rifSfxEvents.push(Object.assign({seq:++__sfxSeq,kind:kind,x:(typeof x==="number"?x:p.x),z:(typeof z==="number"?z:p.z)},extra||{}));if(window.__rifSfxEvents.length>24)window.__rifSfxEvents.splice(0,window.__rifSfxEvents.length-24)}
+ window.__rifPlayRemoteSfx=function(ev){var p=opts.getPlayer(),dist=Math.hypot(ev.x-p.x,ev.z-p.z);if(dist>32)return;__sfxRemote=true;try{
+  if(ev.kind==="shot")sfxShot();else if(ev.kind==="rowCatch")sfxRowCatch();else if(ev.kind==="rowExit")sfxRowExit();
+  else if(ev.kind==="pickup")sfxPickup({weight:ev.w||2});else if(ev.kind==="catch")sfxCatch({weight:ev.w||2},!!ev.water);
+  else if(ev.kind==="drag")sfxDrag(ev.surf||"water",{weight:ev.w||2},ev.speed||1);
+  else if(ev.kind==="thock")sfxThock();else if(ev.kind==="install")sfxInstall();else if(ev.kind==="crack")sfxCrack();else if(ev.kind==="click")sfxClick();
+ }finally{__sfxRemote=false}};
+ function sfxRowCatch(){emitSfx("rowCatch");
   var a=audio();if(!a||!a.ctx)return;
   if(a.splash)a.splash(0,0.55);
   a.burst({buf:a.pinkBuf,type:"bandpass",freq:650,freqEnd:380,q:0.8,dur:0.42,attack:0.06,gain:0.16,pan:0});
   a.burst({buf:a.pinkBuf,type:"lowpass",freq:300,q:1,dur:0.3,attack:0.03,gain:0.07,pan:0});
  }
- function sfxRowExit(){
+ function sfxRowExit(){emitSfx("rowExit");
   var a=audio();if(!a||!a.ctx)return;
   a.burst({buf:a.pinkBuf,type:"bandpass",freq:1100,freqEnd:700,q:1,dur:0.16,attack:0.01,gain:0.06,pan:0});
  }
- function sfxShot(){
+ function sfxShot(){emitSfx("shot");
   var a=audio();if(!a||!a.ctx)return;
   a.burst({buf:a.whiteBuf,type:"bandpass",freq:3200,freqEnd:900,q:2.2,dur:0.22,gain:0.3,attack:0.005,pan:0});
   a.burst({buf:a.pinkBuf,type:"highpass",freq:1800,q:0.7,dur:0.1,gain:0.18,attack:0.003,pan:0});
   a.tone({freq:240,freqEnd:90,dur:0.09,gain:0.08,type:"triangle",pan:0});
  }
- function sfxPickup(item){
+ function sfxPickup(item){emitSfx("pickup",item&&item.x,item&&item.z,{w:item&&item.weight});
   var a=audio();if(!a||!a.ctx)return;
   a.tone({freq:175,freqEnd:88,dur:0.14,gain:0.2,type:"triangle",pan:0});
   a.burst({buf:a.pinkBuf,type:"lowpass",freq:520,q:0.7,dur:0.11,gain:0.16,attack:0.004,pan:0});
   a.tone({freq:320,freqEnd:210,dur:0.07,gain:0.05,type:"sine",pan:0});
  }
- function sfxCatch(item,inWater){
+ function sfxCatch(item,inWater){emitSfx("catch",item&&item.x,item&&item.z,{w:item&&item.weight,water:!!inWater});
   var a=audio();if(!a||!a.ctx)return;
   var w=item.weight||2;
   a.tone({freq:1900+Math.random()*500,freqEnd:1100,dur:0.14,gain:0.05,type:"square",filterFreq:2600,pan:0});
@@ -487,7 +495,7 @@ function buildHookInventory(opts){
   if(inWater)a.splash(0,0.7);
  }
  var dragAcc=0;
- function sfxDrag(kind,item,speed){
+ function sfxDrag(kind,item,speed){emitSfx("drag",item&&item.x,item&&item.z,{surf:kind,w:item&&item.weight,speed:speed});
   var a=audio();if(!a||!a.ctx)return;
   var w=item.weight||2;if(!isFinite(speed))speed=1;var g=Math.min(0.22,0.05+speed*0.03+w*0.004);
   if(kind==="water"){
@@ -925,7 +933,7 @@ function buildHookInventory(opts){
 
  // ---------- строительство и разбор плиток плота ----------
  var buildPointer=null,buildTarget=null,demolish=null,tileActSeq=0,buildRot=0,rotPressT=1,rotSpinFrom=0,rotSpinTo=0;
- var ghostMat=new HQ({color:0x51ff7a,transparent:true,opacity:0.45,depthWrite:false,depthTest:false,side:2,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+ var ghostMat=new HQ({color:0x51ff7a,transparent:true,opacity:0.45,depthWrite:false,side:2});
  var tileGhost=new O6();
  var ghostDeck=new V1(new j9(1.44,0.14,1.44),ghostMat);ghostDeck.renderOrder=21;tileGhost.add(ghostDeck);
  var ghostPost=new V1(new j9(0.09,2.3,0.09),ghostMat);ghostPost.position.set(0.45,1.15,-0.45);ghostPost.renderOrder=21;tileGhost.add(ghostPost);
@@ -1013,7 +1021,7 @@ function buildHookInventory(opts){
   tileActSeq++;
   window.__rifTileAction={seq:tileActSeq,act:act.act,gx:act.gx,gz:act.gz,type:act.type||null,rot:act.rot||0,rt:Date.now()};
  }
- function sfxThock(){
+ function sfxThock(){emitSfx("thock");
   try{
    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
    sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
@@ -1033,7 +1041,7 @@ function buildHookInventory(opts){
    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+0.18);
   }catch(e){}
  }
- function sfxInstall(){
+ function sfxInstall(){emitSfx("install");
   try{
    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
    sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
@@ -1057,7 +1065,7 @@ function buildHookInventory(opts){
    noise.connect(nf);nf.connect(ng);ng.connect(ctx.destination);noise.start(now);
   }catch(e){}
  }
- function sfxCrack(){
+ function sfxCrack(){emitSfx("crack");
   try{
    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
    sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
@@ -1082,7 +1090,7 @@ function buildHookInventory(opts){
    o.connect(g);g.connect(ctx.destination);o.start(now+0.05);o.stop(now+0.5);
   }catch(e){}
  }
- function sfxClick(){
+ function sfxClick(){emitSfx("click");
   try{
    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
    sfxThock.ctx=sfxThock.ctx||new AC();var ctx=sfxThock.ctx,now=ctx.currentTime;
@@ -1165,7 +1173,7 @@ function buildHookInventory(opts){
   tileGhost.visible=showGhost;
   if(showGhost){
    var w=buildTarget.world,r=opts.getRaft();
-   tileGhost.position.set(w.x,w.y+0.03,w.z);
+   tileGhost.position.set(w.x,w.y-0.05,w.z);
    tileGhost.rotation.set(r.rx||0,r.ry||0,r.rz||0);
    ghostMat.color.setHex(buildTarget.mode==="demolish"?0xff4444:0x51ff7a);
    ghostPost.visible=(type==="lanternTile")||(buildTarget.mode==="demolish"&&buildTarget.tile&&buildTarget.tile.type==="lantern");
@@ -1223,10 +1231,10 @@ function buildHookInventory(opts){
  var previewDots=[],previewRing=null,dragPreview=null;
  for(var pdi=0;pdi<24;pdi++){
   var pdm=new V1(new K6(0.045,8,6),new HQ({color:0xffe9a8,transparent:true,opacity:0.95,depthWrite:false,depthTest:false}));
-  pdm.visible=false;pdm.renderOrder=30;pdm.frustumCulled=false;opts.scene.add(pdm);previewDots.push(pdm);
+  pdm.visible=false;pdm.renderOrder=20;opts.scene.add(pdm);previewDots.push(pdm);
  }
  previewRing=new V1(new HZ(0.3,0.42,32),new HQ({color:0xffd34d,transparent:true,opacity:0.95,depthWrite:false,depthTest:false,side:2}));
- previewRing.rotation.x=-Math.PI/2;previewRing.visible=false;previewRing.renderOrder=30;previewRing.frustumCulled=false;opts.scene.add(previewRing);
+ previewRing.rotation.x=-Math.PI/2;previewRing.visible=false;previewRing.renderOrder=20;opts.scene.add(previewRing);
  function hideThrowPreview(){dragPreview=null;previewDots.forEach(function(d){d.visible=false});if(previewRing)previewRing.visible=false}
  function halfHOf(type){
   if(window.__rifPhysics&&window.__rifPhysics.halfH)return window.__rifPhysics.halfH(type);
@@ -1388,7 +1396,7 @@ function buildHookInventory(opts){
    var step=Math.min(4.6*pulse*dt,dist);
    if(dist>0.05){target.x+=dx/dist*step;target.z+=dz/dist*step}
    dragAcc+=step;
-   if(dragAcc>0.38){dragAcc=0;var dk=surfaceY(target.x,target.z,now,target.g.position.y+1).kind;sfxDrag(dk,target,step/Math.max(dt,0.001));if(dk==="water")splash(target.x,target.g.position.y,target.z,0.9)}
+   if(dragAcc>0.38){dragAcc=0;sfxDrag(surfaceY(target.x,target.z,now,target.g.position.y+1).kind,target,step/Math.max(dt,0.001))}
    target.g.position.x=target.x;target.g.position.z=target.z;
    var pullSurf=surfaceY(target.x,target.z,now,target.g.position.y+1);
    var pullY=pullSurf.kind==="water"
