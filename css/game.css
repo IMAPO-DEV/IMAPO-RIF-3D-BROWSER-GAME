@@ -1413,3 +1413,59 @@ canvas {
     width: 7rem;
   }
 }
+
+
+/* ===== RIF modal HUD: collapsed icon buttons, panel opens as modal ===== */
+.rif-backdrop{position:absolute;inset:0;z-index:55;background:rgba(6,24,32,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.rif-panel{width:auto!important;padding:0!important;border-radius:999px!important;z-index:70}
+.rif-panel-mp{left:auto!important;right:16px!important;top:16px!important;bottom:auto!important}
+.rif-panel-scene{right:72px!important;top:16px!important}
+.rif-panel>button{width:48px;height:48px;justify-content:center}
+.rif-panel>button>span:first-child{font-size:0;gap:0}
+.rif-panel>button>span:last-child,.rif-panel>button>svg:last-child{display:none}
+.rif-panel.rif-open{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px))!important;padding:16px 18px!important;border-radius:24px!important;z-index:60}
+.rif-panel.rif-open>button{width:100%;height:auto;justify-content:space-between}
+.rif-panel.rif-open>button>span:first-child{font-size:14px;gap:6px}
+.rif-panel.rif-open>button>span:last-child,.rif-panel.rif-open>button>svg:last-child{display:flex}
+.rif-panel.rif-open>div{max-height:calc(84dvh - 64px)!important}
+.rif-pause{right:128px!important;top:16px!important;bottom:auto!important;z-index:70}
+.rif-pause button{width:48px;height:48px}
+@media (max-width:639px){
+ .rif-status{left:8px;top:8px;padding:8px 10px;border-radius:16px}
+ .rif-status h1{font-size:18px}
+ .rif-status .rif-bar{width:64px}
+ .rif-version{display:none}
+ .rif-panel-mp{right:8px!important;top:8px!important}
+ .rif-panel-scene{right:60px!important;top:8px!important}
+ .rif-panel>button{width:44px;height:44px}
+ .rif-pause{right:112px!important;top:8px!important}
+ .rif-pause button{width:44px;height:44px}
+ .rif-panel.rif-open{left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;transform:none;width:auto!important;border-radius:20px!important;padding:12px 14px!important}
+ .rif-panel.rif-open>div{max-height:calc(68dvh - 48px)!important}
+ .rif-hotbar-wrap{bottom:8px}
+ .rif-hotbar{gap:4px;padding:5px;border-radius:16px}
+ .rif-hotbar button{width:38px;height:38px;border-radius:10px}
+ .rif-joystick{left:10px;bottom:72px;width:104px;height:104px}
+ .rif-jump{right:10px;bottom:84px;width:52px;height:52px}
+ .rif-voice{left:122px;bottom:72px;width:46px;height:46px}
+}
+
+/* hints: top center, clear of the bottom panel */
+.rif-hints{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:40;max-width:min(720px,calc(100vw - 560px));text-align:center;line-height:1.35}
+@media (max-width:1100px){.rif-hints{top:76px;max-width:calc(100vw - 32px)}}
+
+.rif-panel>button{border-radius:999px}
+.rif-panel>button:focus{outline:none}
+.rif-panel>button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+
+/* toggle buttons stay put; panels are only the modal */
+.rif-toggles{position:absolute;top:16px;right:16px;z-index:70;display:flex;gap:8px}
+.rif-toggles button{width:48px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff;transition:background .15s}
+.rif-toggles button:hover{background:rgba(255,255,255,.22)}
+.rif-toggles button.rif-toggle-active{background:rgba(255,255,255,.3)}
+.rif-panel:not(.rif-open){display:none}
+.rif-panel button:focus,.rif-panel button:focus-visible,.rif-toggles button:focus,.rif-toggles button:focus-visible,.rif-pause button:focus,.rif-pause button:focus-visible{outline:none!important;box-shadow:none!important}
+@media (max-width:639px){
+ .rif-toggles{top:8px;right:8px}
+ .rif-toggles button{width:44px;height:44px}
+}
