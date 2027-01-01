@@ -1401,6 +1401,15 @@ function buildHookInventory(opts){
    if(dist<1.05)finishPull();
   }
  }
- return{update:update,addItem:addItem,hot:hot,pack:pack,
+ // --- сохранения игрока: инвентарь путешествует между мирами ---
+ function serializeInventory(){return{hot:JSON.parse(JSON.stringify(hot)),pack:JSON.parse(JSON.stringify(pack)),selected:selected};}
+ function deserializeInventory(d){if(!d)return;const clean=a=>Array.isArray(a)?a.map(s=>s&&s.type?{type:s.type,count:Math.max(1,s.count|0)}:null):[];
+  const h=clean(d.hot),p=clean(d.pack);for(let i=0;i<hot.length;i++)hot[i]=h[i]||null;
+  for(let i=0;i<pack.length;i++)pack[i]=p[i]||null;
+  if(Number.isInteger(d.selected))selected=Math.max(0,Math.min(hot.length-1,d.selected));render();}
+ window.__rifSerializeInventory=serializeInventory;window.__rifDeserializeInventory=deserializeInventory;
+ try{const s=window.RifSaves&&RifSaves.session.playerId?RifSaves.getPlayer(RifSaves.session.playerId):null;
+  if(s&&s.inventory)deserializeInventory(s.inventory);}catch(e){}
+ return{update:update,addItem:addItem,hot:hot,pack:pack,serializeInventory:serializeInventory,deserializeInventory:deserializeInventory,
   setPackOpen:function(v){packOpen=v;render()}};
 }

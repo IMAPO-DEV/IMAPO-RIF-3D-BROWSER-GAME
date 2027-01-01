@@ -59,6 +59,14 @@
 <script src="./js/core/renderer.js"></script>
 <script src="./js/physics/rapierLoot.js"></script>
 <script src="./js/equipment/hookInventory.js"></script>
-<script src="./js/game/scene.js"></script>
-<script src="./js/game/main.js"></script>
+<script src="./js/game/saves.js"></script>
+<script src="./js/ui/splash.js"></script>
+<script>
+// Игра грузится только после входа с заставки: splash.js выставляет __rifEntered.
+// Пока активна заставка, scene.js/main.js не загружаются и игра под ней не работает.
+if(window.__rifEntered){
+  document.write('<script src="./js/game/scene.js"><\/script>');
+  document.write('<script src="./js/game/main.js"><\/script>');
+}
+</script>
 </body></html>
