@@ -69,17 +69,8 @@ if(entered){
     },{once:true});
     addEventListener('rif-net-error',e=>{clearTimeout(timer);fail(e.detail&&e.detail.message);},{once:true});
   }
-  const btn=document.createElement('button');
-  btn.textContent='☰ Меню';btn.title='Вернуться к выбору персонажа и мира';
-  btn.style.cssText='position:fixed;top:12px;left:12px;z-index:9998;border:1px solid rgba(255,255,255,.35);background:rgba(10,35,48,.55);backdrop-filter:blur(10px);color:#fff;border-radius:12px;padding:8px 14px;font:700 14px system-ui,sans-serif;cursor:pointer';
-  btn.onclick=()=>{try{RifSaves.collectFromGame();}catch(e){}
-    try{sessionStorage.removeItem('rif-session');sessionStorage.removeItem('rif-enter');sessionStorage.removeItem('rif-net');}catch(e){}
-    location.reload();};
-  const add=()=>document.body&&document.body.appendChild(btn);
-  if(document.body)add();else addEventListener('DOMContentLoaded',add);
   return;
 }
-let netReady=null;
 let selPlayer=S.lastPlayerId,selWorld=S.lastWorldId,variant=0,mode=null,role=null;
 const css=document.createElement('style');css.textContent=`
 #rifSplash{position:fixed;inset:0;z-index:9999;pointer-events:none;font-family:Fraunces,Georgia,serif;color:#fff;overflow:hidden}
@@ -115,39 +106,14 @@ const css=document.createElement('style');css.textContent=`
 .rifForm.open{display:flex}
 .rifIn{flex:1;min-width:130px;border-radius:11px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;padding:10px 12px;font-size:14px;outline:none}
 .rifChip{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:11px;padding:10px 13px;cursor:pointer;font-weight:700}
-.rifChip.on{background:linear-gradient(180deg,#a5ddf5,#6fc3e7);color:#17303c;border-color:#a5ddf5;box-shadow:0 6px 18px rgba(111,195,231,.35)}
+.rifChip.on{background:#f5b93f;color:#17303c;border-color:#f5b93f}
 .rifPlay{width:100%;margin-top:18px;border:0;border-radius:15px;padding:17px;font-size:18px;font-weight:900;letter-spacing:.14em;background:linear-gradient(180deg,#ffd166,#f5a623);color:#17303c;cursor:pointer;box-shadow:0 12px 30px rgba(245,166,35,.3)}
 .rifPlay:disabled{background:rgba(255,255,255,.28);color:rgba(23,48,60,.75);cursor:default;box-shadow:none}
 .rifNetRow{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
 .rifNetRow .rifPlay{flex:1;margin-top:0;min-width:200px;letter-spacing:.02em}
-.rifCode{width:170px;text-align:center;letter-spacing:.25em;font-weight:900}
+.rifCode{width:150px;text-align:center;letter-spacing:.25em;font-weight:900}
 .rifSetRow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-weight:700}
-.rifSetRow input[type=range]{width:190px}
-.rifAvatar{flex:none;width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:28px}
-.rifCardMain{flex:1;min-width:0}
-.rifIconBtn{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:15px}
-.rifNetRow{flex-wrap:nowrap}
-.rifNetRow .rifChip{white-space:nowrap}
-.rifCode{flex:1;min-width:0;width:auto;letter-spacing:.08em;text-align:left}
-.rifSetRow{flex-wrap:wrap}
-.rifQBtns{display:flex;gap:8px;flex-wrap:wrap}
-@media(max-width:700px){
- .rifMain{width:94vw}
- .rifBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
- .rifLocal{grid-column:1/-1}
- .rifBig{padding:16px 10px;font-size:16px;white-space:nowrap}
- .rifModal{width:100vw;max-height:94dvh;border-radius:16px;padding:14px 12px;box-sizing:border-box}
- .rifHead{font-size:16px;padding:11px 12px;white-space:nowrap}
- .rifCols{gap:14px;margin-top:14px}
- .rifCard{padding:11px 12px}
- .rifAvatar{width:46px;height:46px;font-size:24px}
- .rifNetRow{gap:8px}
- .rifNetRow .rifChip{padding:11px 10px;font-size:14px}
- .rifSetRow input[type=range]{flex:1;width:auto;min-width:110px}
- .rifQBtns{flex:1;justify-content:flex-end}
- .rifQBtns .rifChip{padding:9px 10px;font-size:13.5px}
-}
-`;
+.rifSetRow input[type=range]{width:190px}`;
 document.head.appendChild(css);
 const root=document.createElement('div');root.id='rifSplash';
 root.innerHTML=`
@@ -169,7 +135,10 @@ function colsHTML(){
  return `<div class="rifCols">
   <div><div class="rifColHead"><span>👤 Персонажи</span><button class="rifCreate" id="rifNewPBtn">+ Создать</button></div>
    <div class="rifForm" id="rifPForm"><input class="rifIn" id="rifPName" placeholder="Ник персонажа" maxlength="24">
-   <button class="rifChip" id="rifCloth"></button><button class="rifCreate" id="rifNewP">Готово</button></div>
+   <button class="rifChip" id="rifCloth"></button>
+   <div style="display:flex;align-items:center;gap:8px;width:100%"><button class="rifChip" id="rifHairPrev">‹</button><canvas id="rifHairCanvas" width="118" height="118" style="width:118px;height:118px;border-radius:14px;background:rgba(0,0,0,.25)"></canvas><button class="rifChip" id="rifHairNext">›</button><span id="rifHairName" style="font-weight:700"></span></div>
+   <div style="display:flex;gap:14px;width:100%;font-weight:700"><label>Волосы <input type="color" id="rifHairColor" value="#4a2f1d" style="width:44px;height:30px;border:0;background:none;cursor:pointer;vertical-align:middle"></label><label>Кожа <input type="color" id="rifSkinColor" value="#e8b48a" style="width:44px;height:30px;border:0;background:none;cursor:pointer;vertical-align:middle"></label></div>
+   <button class="rifCreate" id="rifNewP">Готово</button></div>
    <div id="rifPlayers"></div></div>
   <div><div class="rifColHead"><span>🗺️ Миры</span><button class="rifCreate" id="rifNewWBtn">+ Создать</button></div>
    <div class="rifForm" id="rifWForm"><input class="rifIn" id="rifWName" placeholder="Название мира" maxlength="28">
@@ -181,16 +150,12 @@ function renderLists(){
  const ps=S.listPlayers(),ws=S.listWorlds();
  if(!ps.find(p=>p.id===selPlayer))selPlayer=ps[0]?.id||null;
  if(!ws.find(w=>w.id===selWorld))selWorld=ws[0]?.id||null;
- const fmtD=t=>t?new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—';
- const items=p=>{const v=p.inventory;if(!v)return 0;if(Array.isArray(v))return v.filter(Boolean).length;return Object.values(v).filter(Boolean).length;};
- $('rifPlayers').innerHTML=ps.length?ps.map(p=>`<button class="rifCard ${p.id===selPlayer?'on':''}" data-p="${p.id}"><span class="rifAvatar">👕</span><span class="rifCardMain">${esc(p.name)}<small>создан ${fmtD(p.createdAt)} · крюк ур.${p.hookLevel??p.hookLvl??0} · вещей ${items(p)}</small></span><span class="rifIconBtn" data-ep="${p.id}" title="Переименовать">✏️</span><span class="rifIconBtn" data-dp="${p.id}" title="Удалить">🗑️</span></button>`).join('')
+ $('rifPlayers').innerHTML=ps.length?ps.map(p=>`<button class="rifCard ${p.id===selPlayer?'on':''}" data-p="${p.id}"><span>${esc(p.name)}<small>${p.inventory?'вещи сохранены':'новый выживший'}</small></span><span class="rifDel" data-dp="${p.id}" title="Удалить">✕</span></button>`).join('')
   :'<div class="rifEmpty">Персонажей нет — создайте первого: ник станет именем профиля.</div>';
- $('rifWorlds').innerHTML=ws.length?ws.map(w=>`<button class="rifCard ${w.id===selWorld?'on':''}" data-w="${w.id}"><span class="rifAvatar">🗺️</span><span class="rifCardMain">${esc(w.name)}<small>создан ${fmtD(w.createdAt)} · пройдено ${Math.round(w.distance??w.distanceM??0)} м · плит ${Array.isArray(w.raftTiles)?w.raftTiles.length:(w.tiles??6)}</small></span><span class="rifIconBtn" data-ew="${w.id}" title="Переименовать">✏️</span><span class="rifIconBtn" data-dw="${w.id}" title="Удалить">🗑️</span></button>`).join('')
+ $('rifWorlds').innerHTML=ws.length?ws.map(w=>`<button class="rifCard ${w.id===selWorld?'on':''}" data-w="${w.id}"><span>${esc(w.name)}<small>${new Date(w.updatedAt).toLocaleDateString()}</small></span><span class="rifDel" data-dw="${w.id}" title="Удалить">✕</span></button>`).join('')
   :'<div class="rifEmpty">Миров нет — создайте первый: плот, острова и дрейф живут здесь.</div>';
- root.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dp||e.target.dataset.ep)return;selPlayer=b.dataset.p;renderLists();renderAction();});
- root.querySelectorAll('[data-w]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dw||e.target.dataset.ew)return;selWorld=b.dataset.w;renderLists();renderAction();});
- root.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>{const p=ps.find(x=>x.id===b.dataset.ep);const n=prompt('Имя персонажа',p?.name||'');if(n&&n.trim()&&S.updatePlayer){S.updatePlayer(b.dataset.ep,{name:n.trim()});renderLists();}});
- root.querySelectorAll('[data-ew]').forEach(b=>b.onclick=()=>{const w=ws.find(x=>x.id===b.dataset.ew);const n=prompt('Название мира',w?.name||'');if(n&&n.trim()&&S.updateWorld){S.updateWorld(b.dataset.ew,{name:n.trim()});renderLists();}});
+ root.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dp)return;selPlayer=b.dataset.p;renderLists();renderAction();});
+ root.querySelectorAll('[data-w]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dw)return;selWorld=b.dataset.w;renderLists();renderAction();});
  root.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{if(confirm('Удалить персонажа и его вещи?')){S.removePlayer(b.dataset.dp);renderLists();renderAction();}});
  root.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>{if(confirm('Удалить мир?')){S.removeWorld(b.dataset.dw);renderLists();renderAction();}});
 }
@@ -199,9 +164,52 @@ function bindForms(){
  const clothLabel=()=>{try{clothBtn.textContent='Одежда: '+YQ[variant].label;}catch(e){clothBtn.textContent='Одежда';}};
  clothLabel();
  clothBtn.onclick=()=>{try{variant=(variant+1)%YQ.length;}catch(e){}clothLabel();};
- $('rifNewPBtn').onclick=()=>{$('rifPForm').classList.toggle('open');$('rifPName').focus();};
+ $('rifNewPBtn').onclick=()=>{$('rifPForm').classList.toggle('open');initPreview();$('rifPName').focus();};
  $('rifNewWBtn').onclick=()=>{$('rifWForm').classList.toggle('open');$('rifWName').focus();};
- $('rifNewP').onclick=()=>{let ap={item:'shirt',variant,clothingId:'teal'};try{ap.clothingId=YQ[variant].id;}catch(e){}
+
+ // Предпросмотр: та же модель, что в геймплее (wk из character.js,
+ // вызов как в sceneProps.js: wk(L8,w1,N8), помощники как в scene.js).
+ let hairColor='#4a2f1d',skinColor='#e8b48a';
+ let hairFiles=['long-braid-hairstyle.glb','mens-curtain-hairstyle.glb','mens-short-dreadlocks-hairstyle.glb','side-ponytail-hairstyle.glb'],hairIdx=0,prevChar=null,prevAngle=0.5,prevDrag=false,prevX=0;
+ const hairLabel=()=>{const f=hairFiles[hairIdx];
+  $('rifHairName').textContent=f?f.replace(/\.glb$/i,'').replace(/-hairstyle$/i,'').replace(/[-_]+/g,' '):'Без причёски';
+  if(prevChar)prevChar.setClothing({item:'shirt',variant,hair:f||null,hairColor,skin:skinColor});};
+ const initPreview=()=>{const cv=$('rifHairCanvas');if(!cv||prevChar)return;
+  try{
+   const {mergeParts:N8,mat4:w1}=buildGeometryUtils(O6,t8,r8,V1,I8,T,b7,f9);
+   const L8=(k,C=0.9,L={})=>new w6({color:k,roughness:C,metalness:0,...L}); // mat из buildColliders (colliders.js), дословно
+   prevChar=wk(L8,w1,N8,{item:'shirt',variant,hair:hairFiles[hairIdx]||null,hairColor,skin:skinColor});
+   const renderer=new Bk({canvas:cv,antialias:true,alpha:true});
+   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(118,118,false);
+   const scene=new WU();
+   scene.add(new ZX(0xffffff,0x33566b,1.15));
+   const sun=new UX(0xfff2dd,2.2);sun.position.set(1.5,2.5,2.5);scene.add(sun);
+   const cam=new V9(34,1,.1,20);cam.position.set(.45,1.52,1.9);cam.lookAt(0,1.4,0); // крупный план: причёска, торс, рюкзак
+   scene.add(prevChar.group);
+   cv.style.touchAction='none';cv.style.cursor='grab';
+   cv.onpointerdown=e=>{prevDrag=true;prevX=e.clientX;cv.setPointerCapture(e.pointerId);};
+   cv.onpointermove=e=>{if(!prevDrag)return;prevAngle+=(e.clientX-prevX)*.02;prevX=e.clientX;};
+   cv.onpointerup=cv.onpointercancel=()=>prevDrag=false;
+   let last=performance.now();
+   const loop=now=>{requestAnimationFrame(loop);
+    if(!cv.isConnected||!cv.offsetParent){last=now;return;}
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(!prevDrag)prevAngle+=dt*.5;
+    prevChar.update(dt,{pos:new T(0,0,0),facing:prevAngle,state:'Idle',walkPhase:0,swimPhase:0,t:now/1000,vy:0,wadeF:0,amp:.32,slopeF:0,slopeR:0,footOv:null,crouch:0});
+    renderer.render(scene,cam);};
+   requestAnimationFrame(loop);
+  }catch(e){console.warn('[rif preview]',e);}};
+ clothBtn.onclick=()=>{try{variant=(variant+1)%YQ.length;}catch(e){}clothLabel();
+  if(prevChar)prevChar.setClothing({item:'shirt',variant,hair:hairFiles[hairIdx]||null,hairColor,skin:skinColor});};
+ $('rifHairColor').oninput=e=>{hairColor=e.target.value;hairLabel();};
+ $('rifSkinColor').oninput=e=>{skinColor=e.target.value;hairLabel();};
+ $('rifHairPrev').onclick=()=>{hairIdx=(hairIdx-1+hairFiles.length)%hairFiles.length;hairLabel();};
+ $('rifHairNext').onclick=()=>{hairIdx=(hairIdx+1)%hairFiles.length;hairLabel();};
+ fetch('js/ui/hair/',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+  const fs=[...new Set([...t.matchAll(/href="([^"]+\.glb)"/gi)].map(m=>decodeURIComponent(m[1].split('/').pop())))].sort();
+  if(fs.length){hairFiles=fs;hairIdx=0;hairLabel();}}).catch(()=>{});
+ hairLabel();
+ $('rifNewP').onclick=()=>{let ap={item:'shirt',variant,clothingId:'teal',hair:hairFiles[hairIdx]||null,hairColor,skin:skinColor};try{ap.clothingId=YQ[variant].id;}catch(e){}
   const p=S.createPlayer($('rifPName').value,ap);selPlayer=p.id;$('rifPForm').classList.remove('open');renderLists();renderAction();};
  $('rifNewW').onclick=()=>{const w=S.createWorld($('rifWName').value);selWorld=w.id;$('rifWForm').classList.remove('open');renderLists();renderAction();};
 }
@@ -214,7 +222,6 @@ function renderAction(){
  const btn=$('rifAction');if(!btn)return;
  if(mode==='local'){btn.disabled=!(selPlayer&&selWorld);btn.textContent='ИГРАТЬ';return;}
  const code=($('rifCode')?.value||'').replace(/\D/g,'');
- if(netReady){btn.disabled=false;btn.textContent='Войти в комнату';return;}
  root.querySelectorAll('[data-role]').forEach(b=>b.classList.toggle('on',b.dataset.role===role));
  const st=$('rifNetStatusMenu');
  if(st)st.textContent=!role?'Статус: не подключено, выберите роль'
@@ -222,7 +229,7 @@ function renderAction(){
    :(!selPlayer?'Статус: нужен персонаж':code.length===6?'Статус: не подключено, подключение начнётся после нажатия':'Статус: введите код из 6 цифр');
  if(!role){btn.disabled=true;btn.textContent='Выберите роль';}
  else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Создать комнату':'Нужны персонаж и мир';}
- else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Подключиться':'Введите код из 6 цифр');}
+ else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Войти в комнату':'Введите код из 6 цифр');}
 }
 function openModal(kind){
  mode=kind;role=null;
@@ -239,7 +246,7 @@ function openModal(kind){
   const qBtn=(q,label)=>`<button class="rifChip" data-q="${q}" style="${st.quality===q?'background:#f5b93f;color:#17303c;border-color:#f5b93f':''}">${label}</button>`;
   $('rifModalBody').innerHTML=`
    <div class="rifSetRow"><span>🎚️ Общая громкость</span><input type="range" id="rifVolMaster" min="0" max="100" value="${Math.round(st.master*100)}"><b id="rifVolMasterVal" style="min-width:42px;text-align:right">${Math.round(st.master*100)}%</b></div>
-   <div class="rifSetRow"><span>✨ Качество</span><div class="rifQBtns">${qBtn('low','Низкое')}${qBtn('medium','Среднее')}${qBtn('high','Высокое')}</div></div>`;
+   <div class="rifSetRow"><span>✨ Качество</span><div style="display:flex;gap:8px">${qBtn('low','Низкое')}${qBtn('medium','Среднее')}${qBtn('high','Высокое')}</div></div>`;
   $('rifVolMaster').oninput=ev=>{st.master=+ev.target.value/100;$('rifVolMasterVal').textContent=ev.target.value+'%';apply();};
   root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{st.quality=b.dataset.q;apply();openModal('settings');});
   apply();
@@ -252,96 +259,22 @@ function openModal(kind){
      <button class="rifChip" data-role="host">🏠 Я хост</button>
      <button class="rifChip" data-role="guest">🎒 Я гость</button>
      <input class="rifIn rifCode" id="rifCode" placeholder="Код комнаты" inputmode="numeric" maxlength="6">
+     <button class="rifPlay" id="rifAction">Выберите роль</button>
     </div>
-    <button class="rifPlay" id="rifAction">Выберите роль</button>
     <div id="rifNetStatusMenu" style="margin-top:14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);border-radius:12px;padding:12px 15px;font-size:14.5px;font-weight:700">Статус: не подключено</div>`);
  bindForms();renderLists();renderAction();
  if(kind==='net'){
   root.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;renderAction();if(role==='guest')$('rifCode').focus();});
   $('rifCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);if(e.target.value)role='guest';renderAction();};
  }
- const loadScript=src=>new Promise((res,rej)=>{
-   const s=document.createElement('script');s.src=src;
-   s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s);
- });
- const gval=name=>{try{return eval('typeof '+name+'!=="undefined"?'+name+':undefined');}catch(e){return undefined;}};
- async function preconnect(intent){
-   if(!gval('openNetSocket')){
-     await loadScript('js/net/config.js');
-     await loadScript('js/net/transport.js');
-   }
-   const VA=gval('VA'),FA=gval('FA'),U7=gval('U7');
-   const wake=gval('wakeNetServer'),open=gval('openNetSocket');
-   if(!open||!VA)throw new Error('Сетевой модуль не загрузился');
-   if(wake&&FA)await wake(FA);
-   await window.__rifBuildReady;
-   return new Promise((resolve,reject)=>{
-     const buffer=[];let opened=false,done=false;
-     const fail=m=>{if(!done){done=true;reject(new Error(m));}};
-     const ws=open(VA,{
-       onOpen:()=>{
-         opened=true;
-         const msg=intent.role==='host'
-           ?{type:'create',name:intent.name,version:(window.__rifBuildHash||U7)}
-           :{type:'join',code:intent.code,name:intent.name,version:(window.__rifBuildHash||U7)};
-         if(ws.send)ws.send(JSON.stringify(msg));
-       },
-       onMessage:m=>{
-         buffer.push(m);
-         if(window.__rifNetForward){window.__rifNetForward(m);return;}
-         if(done)return;
-         if(m&&(m.type==='error'||m.error)){fail(m.message||m.error||'Сервер отклонил подключение');return;}
-         done=true;
-         resolve({ws,buffer,code:(m&&m.code)||intent.code||null,role:intent.role});
-       },
-       onError:()=>{if(!opened)fail('Сервер недоступен');},
-       onClose:()=>{
-         if(window.__rifNetClose){window.__rifNetClose();return;}
-         if(!done)fail(opened?(intent.role==='host'?'Сервер закрыл соединение, комната не создана':'Комната не найдена или код неверный'):'Сервер недоступен');
-       }
-     });
-     setTimeout(()=>fail('Сервер не ответил. Проверь интернет и попробуй ещё раз.'),90000);
-   });
- }
- async function enterConnected(){
-   sessionStorage.setItem('rif-session',JSON.stringify({playerId:selPlayer,worldId:selWorld}));
-   sessionStorage.removeItem('rif-net');sessionStorage.removeItem('rif-enter');
-   S.select(selPlayer,selWorld);
-   window.__rifSession={playerId:selPlayer,worldId:selWorld};
-   window.__rifEntered=true;
-   window.__rifPreconnect=netReady;
-   root.remove();
-   for(const src of ['./js/game/scene.js','./js/game/main.js'])
-     if(![...document.scripts].some(el=>el.src&&el.src.endsWith(src.slice(2))))await loadScript(src);
-   dispatchEvent(new CustomEvent('rif-preconnect-ready'));
- }
- $('rifAction').onclick=async()=>{
+ $('rifAction').onclick=()=>{
   if(mode==='local'){enter(null);return;}
-  const btn=$('rifAction'),st=$('rifNetStatusMenu');
-  if(netReady){
-    btn.disabled=true;btn.textContent='Входим…';
-    try{await enterConnected();}
-    catch(e){btn.disabled=false;btn.textContent='Войти в комнату';
-      if(st)st.textContent='❌ Не удалось запустить игру: '+e.message;}
-    return;
-  }
-  const intent={role,code:role==='guest'?$('rifCode').value:null,name:S.getPlayer(selPlayer)?.name||'Выживший'};
-  btn.disabled=true;btn.textContent='Подключение…';
+  const btn=$('rifAction');btn.disabled=true;btn.textContent='Войти в комнату';
+  const st=$('rifNetStatusMenu');
   if(st)st.textContent=role==='host'?'⏳ Создаём комнату, ждём ответ сервера…':'⏳ Подключаемся к комнате, ждём ответ сервера…';
   root.querySelectorAll('[data-role]').forEach(b=>b.disabled=true);
   const codeEl=$('rifCode');if(codeEl)codeEl.disabled=true;
-  try{
-    netReady=await preconnect(intent);
-    if(netReady.code&&codeEl)codeEl.value=netReady.code;
-    if(st)st.innerHTML='✅ Подключено'+(netReady.code?' · код комнаты <b style="letter-spacing:.2em">'+netReady.code+'</b>':'');
-    btn.disabled=false;btn.textContent='Войти в комнату';
-  }catch(e){
-    netReady=null;
-    if(st)st.textContent='❌ '+e.message;
-    btn.disabled=false;btn.textContent='Подключиться';
-    root.querySelectorAll('[data-role]').forEach(b=>b.disabled=false);
-    if(codeEl)codeEl.disabled=false;
-  }
+  enter({role,code:role==='guest'?$('rifCode').value:null,name:S.getPlayer(selPlayer)?.name||'Выживший'});
  };
 }
 function closeModal(){$('rifModal').classList.remove('open');$('rifMain').style.visibility='';mode=null;}

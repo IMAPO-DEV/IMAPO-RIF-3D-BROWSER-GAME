@@ -22,7 +22,7 @@ const session={playerId:null,worldId:null};
 function collectFromGame(){
   const patchP={},patchW={};
   try{if(window.__rifSerializeInventory)patchP.inventory=window.__rifSerializeInventory();}catch(e){}
-  try{if(window.__rifAppearance)patchP.appearance=window.__rifAppearance();}catch(e){}
+  try{if(window.__rifAppearance){patchP.appearance=window.__rifAppearance();const cur=db.players.find(x=>x.id===session.playerId);if(cur&&cur.appearance&&cur.appearance.hair&&patchP.appearance&&!patchP.appearance.hair)patchP.appearance.hair=cur.appearance.hair;}}catch(e){}
   try{if(window.__rifRaftTiles)patchW.raftTiles=clone(window.__rifRaftTiles);}catch(e){}
   try{if(window.__rifSerializeLoot)patchW.loot=window.__rifSerializeLoot();}catch(e){}
   try{if(window.__rifWorldState)Object.assign(patchW,window.__rifWorldState());}catch(e){}

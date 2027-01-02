@@ -344,8 +344,24 @@ const tie=mesh(new THREE.TorusGeometry(.052,.02,10,20),cloth('#e0a83c'),f4h,0,.2
 
 // --- готовые GLB-причёски из ./hair/ (болванчик прячется, посадка по нему) ---
 const gltfLoader=new GLTFLoader();
+function loadHairGLB(file,cb,err){
+  if(location.protocol!=='file:'){gltfLoader.load('./hair/'+file,cb,undefined,err);return;}
+  // запуск из проводника: fetch локальных файлов запрещён, берём base64 из data/<имя>.js
+  const done=()=>{
+    const b64=window.RifHairData&&window.RifHairData[file];
+    if(!b64){err(new Error('нет данных причёски, запусти update-hair.bat в папке hair'));return;}
+    const bin=atob(b64),buf=new ArrayBuffer(bin.length),v=new Uint8Array(buf);
+    for(let i=0;i<bin.length;i++)v[i]=bin.charCodeAt(i);
+    gltfLoader.parse(buf,'',cb,err);
+  };
+  if(window.RifHairData&&window.RifHairData[file]){done();return;}
+  const sc=document.createElement('script');
+  sc.src='./hair/data/'+file.replace(/\.glb$/i,'.js');
+  sc.onload=done;sc.onerror=()=>err(new Error('не нашёл data для '+file+', запусти update-hair.bat'));
+  document.head.appendChild(sc);
+}
 function attachHair(headBone,headGroup,file,hide=[]){
-  gltfLoader.load('./hair/'+file,g=>{
+  loadHairGLB(file,g=>{
     const hair=g.scene;let headMesh=null;
     hair.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;
       if(/head|face|mannequin|skin|body|bust|neck/i.test(o.name||'')){
@@ -363,7 +379,7 @@ function attachHair(headBone,headGroup,file,hide=[]){
     (headGroup.userData.procHair||[]).forEach(o=>o.visible=false);
     hide.forEach(o=>{if(o)o.visible=false;});
     renderer.shadowMap.needsUpdate=true;
-  },undefined,e=>console.warn('hair load failed',file,e));
+  },e=>console.warn('hair load failed',file,e));
 }
 attachHair(gh,ghHead,'side-ponytail-hairstyle.glb',[band,...sonyaHair]);
 attachHair(f4h,f4Head,'long-braid-hairstyle.glb',[tie,darkBase,...darkHair]);
