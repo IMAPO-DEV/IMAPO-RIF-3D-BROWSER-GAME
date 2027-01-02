@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RIF — тест GLB-причёсок</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#17303c;font-family:Georgia,serif;color:#fff3d6}
+#ui{position:fixed;left:14px;top:14px;background:rgba(9,32,46,.88);border:1px solid rgba(110,190,230,.45);
+border-radius:16px;padding:14px 16px;width:250px;backdrop-filter:blur(6px)}
+#ui h1{font-size:17px;margin:0 0 10px}
+button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35);
+border-radius:10px;padding:7px 10px;margin:0 6px 6px 0;cursor:pointer;font-family:inherit}
+button.on{background:#f5b93f;color:#17303c;border-color:#f5b93f;font-weight:700}
+label{display:flex;justify-content:space-between;font-size:13px;margin-top:9px}
+input[type=range]{width:100%}
+#status{font-size:13px;opacity:.85;margin-top:10px;min-height:34px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="ui">
+<h1>GLB-причёски: тест посадки</h1>
+<div id="styles"></div>
+<label>Масштаб <b id="vScale"></b></label><input id="scale" type="range" min="40" max="220" value="100">
+<label>Высота <b id="vY"></b></label><input id="y" type="range" min="-60" max="60" value="0">
+<label>Вперёд/назад <b id="vZ"></b></label><input id="z" type="range" min="-60" max="60" value="0">
+<label>Наклон <b id="vRx"></b></label><input id="rx" type="range" min="-60" max="60" value="0">
+<label>Поворот <b id="vRy"></b></label><input id="ry" type="range" min="-180" max="180" value="0">
+<div id="status">Загрузка…</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const STYLES=[
+ ['Хвост','https://mint.gg/free-3d-models/download/ponytail-hairstyle.glb'],
+ ['Боб','https://mint.gg/free-3d-models/download/bob-haircut.glb'],
+ ['Мужская чёлка','https://mint.gg/free-3d-models/download/mens-curtain-hairstyle.glb'],
+ ['Коса-хвост','https://mint.gg/free-3d-models/download/high-braided-ponytail-hairstyle.glb'],
+];
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdd9668);
+scene.fog=new THREE.FogExp2(0xdca37c,.03);
+const cam=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);
+cam.position.set(1.6,.55,2.6);
+const controls=new OrbitControls(cam,renderer.domElement);
+controls.target.set(0,.15,0);controls.enableDamping=true;
+const sun=new THREE.DirectionalLight(0xffb066,3.2);
+sun.position.set(-3,2.2,-2.5);sun.castShadow=true;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffe0b8,0x2a4a5a,.9));
+const fill=new THREE.DirectionalLight(0xffd9b0,.8);fill.position.set(2,1.2,3);scene.add(fill);
+
+// голова как в заставке: череп .24, лицо +Z
+const skin=new THREE.MeshStandardMaterial({color:0xd99a72,roughness:.65});
+const head=new THREE.Group();scene.add(head);
+const ball=(r,m,p,x=0,y=0,z=0)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,28,20),m);
+ o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
+ball(.24,skin,head).scale.set(.92,1.07,.96);
+ball(.145,skin,head,0,-.115,.03).scale.set(.78,.72,.8);
+const white=new THREE.MeshStandardMaterial({color:0xf5f1e6,roughness:.3});
+const eyeM=new THREE.MeshStandardMaterial({color:0x140d0a,roughness:.2});
+for(const s of[-1,1]){
+ ball(.052,skin,head,s*.218,-.01,-.01).scale.set(.5,1,.78);
+ ball(.066,white,head,s*.085,.045,.205).scale.set(1,1.12,.48);
+ ball(.032,eyeM,head,s*.085,.048,.238).scale.set(1,1,.35);
+}
+const neck=new THREE.Mesh(new THREE.CylinderGeometry(.085,.1,.34,16),skin);
+neck.position.y=-.36;head.add(neck);
+const shoulders=ball(.34,new THREE.MeshStandardMaterial({color:0xd96b43,roughness:.8}),head,0,-.62,0);
+shoulders.scale.set(1.35,.75,.8);
+
+const hairRoot=new THREE.Group();head.add(hairRoot);
+let hair=null,baseScale=1,baseY=0;
+const status=document.getElementById('status');
+const loader=new GLTFLoader();
+function load(i){
+ document.querySelectorAll('#styles button').forEach((b,j)=>b.classList.toggle('on',j===i));
+ status.textContent='Загружаю: '+STYLES[i][0]+'…';
+ loader.load(STYLES[i][1],g=>{
+   if(hair)hairRoot.remove(hair);
+   hair=g.scene;
+   const box=new THREE.Box3().setFromObject(hair);
+   const size=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+   // нормируем: ширина причёски ~.52 (голова .44 + объём), центр по X/Z в ноль, низ шапки около y=.02
+   baseScale=.52/Math.max(size.x,.001);
+   hair.scale.setScalar(baseScale);
+   hair.position.set(-ctr.x*baseScale,-box.min.y*baseScale+.02,-ctr.z*baseScale);
+   baseY=hair.position.y;
+   hair.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});
+   hairRoot.add(hair);apply();
+   status.textContent=STYLES[i][0]+': загружено, размер модели '+
+     [size.x,size.y,size.z].map(v=>v.toFixed(2)).join(' × ')+' м. Крути регуляторы посадки.';
+ },undefined,err=>{
+   status.textContent='Не удалось загрузить '+STYLES[i][0]+' (возможно, сайт не отдаёт файл напрямую). '+(err&&err.message||'');
+ });
+}
+const $=id=>document.getElementById(id);
+function apply(){
+ const s=+$('scale').value/100,y=+$('y').value/100,z=+$('z').value/100;
+ const rx=+$('rx').value,ry=+$('ry').value;
+ $('vScale').textContent=Math.round(s*100)+'%';$('vY').textContent=y.toFixed(2);
+ $('vZ').textContent=z.toFixed(2);$('vRx').textContent=rx+'°';$('vRy').textContent=ry+'°';
+ if(!hair)return;
+ hair.scale.setScalar(baseScale*s);
+ hair.position.y=baseY*s+y;hair.position.z=z;
+ hair.rotation.set(rx*Math.PI/180,ry*Math.PI/180,0);
+}
+['scale','y','z','rx','ry'].forEach(id=>$(id).oninput=apply);
+STYLES.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>load(i);
+ $('styles').appendChild(b);
+});
+apply();load(0);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);});
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,cam);});
+</script></body></html>
