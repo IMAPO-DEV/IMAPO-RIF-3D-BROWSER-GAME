@@ -120,7 +120,7 @@ const css=document.createElement('style');css.textContent=`
 .rifPlay:disabled{background:rgba(255,255,255,.28);color:rgba(23,48,60,.75);cursor:default;box-shadow:none}
 .rifNetRow{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
 .rifNetRow .rifPlay{flex:1;margin-top:0;min-width:200px;letter-spacing:.02em}
-.rifCode{width:150px;text-align:center;letter-spacing:.25em;font-weight:900}
+.rifCode{width:170px;text-align:center;letter-spacing:.25em;font-weight:900}
 .rifSetRow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-weight:700}
 .rifSetRow input[type=range]{width:190px}`;
 document.head.appendChild(css);
@@ -191,9 +191,9 @@ function renderAction(){
  if(st)st.textContent=!role?'Статус: не подключено, выберите роль'
    :role==='host'?(selPlayer&&selWorld?'Статус: не подключено, подключение начнётся после нажатия':'Статус: нужны персонаж и мир')
    :(!selPlayer?'Статус: нужен персонаж':code.length===6?'Статус: не подключено, подключение начнётся после нажатия':'Статус: введите код из 6 цифр');
- if(!role){btn.disabled=true;btn.textContent='Выберите роль';}
- else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Создать комнату':'Нужны персонаж и мир';}
- else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Войти в комнату':'Введите код из 6 цифр');}
+ if(!role){btn.disabled=true;btn.textContent='Подключиться';}
+ else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Подключиться':'Нужны персонаж и мир';}
+ else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Подключиться':'Введите код из 6 цифр');}
 }
 function openModal(kind){
  mode=kind;role=null;
@@ -223,7 +223,7 @@ function openModal(kind){
      <button class="rifChip" data-role="host">🏠 Я хост</button>
      <button class="rifChip" data-role="guest">🎒 Я гость</button>
      <input class="rifIn rifCode" id="rifCode" placeholder="Код комнаты" inputmode="numeric" maxlength="6">
-     <button class="rifPlay" id="rifAction">Выберите роль</button>
+     <button class="rifPlay" id="rifAction">Подключиться</button>
     </div>
     <div id="rifNetStatusMenu" style="margin-top:14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);border-radius:12px;padding:12px 15px;font-size:14.5px;font-weight:700">Статус: не подключено</div>`);
  bindForms();renderLists();renderAction();
@@ -281,11 +281,9 @@ function openModal(kind){
    window.__rifSession={playerId:selPlayer,worldId:selWorld};
    window.__rifEntered=true;
    window.__rifPreconnect=netReady;
-   const html=await (await fetch(location.href)).text();
-   const srcs=[...new Set([...html.matchAll(/["']([^"']+\.js)["']/g)].map(m=>m[1]))]
-     .filter(s=>!/splash|saves/.test(s)).filter(s=>![...document.scripts].some(el=>el.src&&el.src.endsWith(s.replace(/^\.\//,''))));
    root.remove();
-   for(const src of srcs)await loadScript(src);
+   for(const src of ['./js/game/scene.js','./js/game/main.js'])
+     if(![...document.scripts].some(el=>el.src&&el.src.endsWith(src.slice(2))))await loadScript(src);
    dispatchEvent(new CustomEvent('rif-preconnect-ready'));
  }
  $('rifAction').onclick=async()=>{
