@@ -115,7 +115,7 @@ const css=document.createElement('style');css.textContent=`
 .rifForm.open{display:flex}
 .rifIn{flex:1;min-width:130px;border-radius:11px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;padding:10px 12px;font-size:14px;outline:none}
 .rifChip{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:11px;padding:10px 13px;cursor:pointer;font-weight:700}
-.rifChip.on{background:#f5b93f;color:#17303c;border-color:#f5b93f}
+.rifChip.on{background:linear-gradient(180deg,#a5ddf5,#6fc3e7);color:#17303c;border-color:#a5ddf5;box-shadow:0 6px 18px rgba(111,195,231,.35)}
 .rifPlay{width:100%;margin-top:18px;border:0;border-radius:15px;padding:17px;font-size:18px;font-weight:900;letter-spacing:.14em;background:linear-gradient(180deg,#ffd166,#f5a623);color:#17303c;cursor:pointer;box-shadow:0 12px 30px rgba(245,166,35,.3)}
 .rifPlay:disabled{background:rgba(255,255,255,.28);color:rgba(23,48,60,.75);cursor:default;box-shadow:none}
 .rifNetRow{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
@@ -191,8 +191,8 @@ function renderAction(){
  if(st)st.textContent=!role?'Статус: не подключено, выберите роль'
    :role==='host'?(selPlayer&&selWorld?'Статус: не подключено, подключение начнётся после нажатия':'Статус: нужны персонаж и мир')
    :(!selPlayer?'Статус: нужен персонаж':code.length===6?'Статус: не подключено, подключение начнётся после нажатия':'Статус: введите код из 6 цифр');
- if(!role){btn.disabled=true;btn.textContent='Подключиться';}
- else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Подключиться':'Нужны персонаж и мир';}
+ if(!role){btn.disabled=true;btn.textContent='Выберите роль';}
+ else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Создать комнату':'Нужны персонаж и мир';}
  else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Подключиться':'Введите код из 6 цифр');}
 }
 function openModal(kind){
@@ -223,7 +223,7 @@ function openModal(kind){
      <button class="rifChip" data-role="host">🏠 Я хост</button>
      <button class="rifChip" data-role="guest">🎒 Я гость</button>
      <input class="rifIn rifCode" id="rifCode" placeholder="Код комнаты" inputmode="numeric" maxlength="6">
-     <button class="rifPlay" id="rifAction">Подключиться</button>
+     <button class="rifPlay" id="rifAction">Выберите роль</button>
     </div>
     <div id="rifNetStatusMenu" style="margin-top:14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);border-radius:12px;padding:12px 15px;font-size:14.5px;font-weight:700">Статус: не подключено</div>`);
  bindForms();renderLists();renderAction();
