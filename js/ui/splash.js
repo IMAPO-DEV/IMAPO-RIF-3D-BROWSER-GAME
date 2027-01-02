@@ -122,7 +122,32 @@ const css=document.createElement('style');css.textContent=`
 .rifNetRow .rifPlay{flex:1;margin-top:0;min-width:200px;letter-spacing:.02em}
 .rifCode{width:170px;text-align:center;letter-spacing:.25em;font-weight:900}
 .rifSetRow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-weight:700}
-.rifSetRow input[type=range]{width:190px}`;
+.rifSetRow input[type=range]{width:190px}
+.rifAvatar{flex:none;width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:28px}
+.rifCardMain{flex:1;min-width:0}
+.rifIconBtn{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:15px}
+.rifNetRow{flex-wrap:nowrap}
+.rifNetRow .rifChip{white-space:nowrap}
+.rifCode{flex:1;min-width:0;width:auto;letter-spacing:.08em;text-align:left}
+.rifSetRow{flex-wrap:wrap}
+.rifQBtns{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){
+ .rifMain{width:94vw}
+ .rifBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .rifLocal{grid-column:1/-1}
+ .rifBig{padding:16px 10px;font-size:16px;white-space:nowrap}
+ .rifModal{width:100vw;max-height:94dvh;border-radius:16px;padding:14px 12px;box-sizing:border-box}
+ .rifHead{font-size:16px;padding:11px 12px;white-space:nowrap}
+ .rifCols{gap:14px;margin-top:14px}
+ .rifCard{padding:11px 12px}
+ .rifAvatar{width:46px;height:46px;font-size:24px}
+ .rifNetRow{gap:8px}
+ .rifNetRow .rifChip{padding:11px 10px;font-size:14px}
+ .rifSetRow input[type=range]{flex:1;width:auto;min-width:110px}
+ .rifQBtns{flex:1;justify-content:flex-end}
+ .rifQBtns .rifChip{padding:9px 10px;font-size:13.5px}
+}
+`;
 document.head.appendChild(css);
 const root=document.createElement('div');root.id='rifSplash';
 root.innerHTML=`
@@ -156,12 +181,16 @@ function renderLists(){
  const ps=S.listPlayers(),ws=S.listWorlds();
  if(!ps.find(p=>p.id===selPlayer))selPlayer=ps[0]?.id||null;
  if(!ws.find(w=>w.id===selWorld))selWorld=ws[0]?.id||null;
- $('rifPlayers').innerHTML=ps.length?ps.map(p=>`<button class="rifCard ${p.id===selPlayer?'on':''}" data-p="${p.id}"><span>${esc(p.name)}<small>${p.inventory?'вещи сохранены':'новый выживший'}</small></span><span class="rifDel" data-dp="${p.id}" title="Удалить">✕</span></button>`).join('')
+ const fmtD=t=>t?new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—';
+ const items=p=>{const v=p.inventory;if(!v)return 0;if(Array.isArray(v))return v.filter(Boolean).length;return Object.values(v).filter(Boolean).length;};
+ $('rifPlayers').innerHTML=ps.length?ps.map(p=>`<button class="rifCard ${p.id===selPlayer?'on':''}" data-p="${p.id}"><span class="rifAvatar">👕</span><span class="rifCardMain">${esc(p.name)}<small>создан ${fmtD(p.createdAt)} · крюк ур.${p.hookLevel??p.hookLvl??0} · вещей ${items(p)}</small></span><span class="rifIconBtn" data-ep="${p.id}" title="Переименовать">✏️</span><span class="rifIconBtn" data-dp="${p.id}" title="Удалить">🗑️</span></button>`).join('')
   :'<div class="rifEmpty">Персонажей нет — создайте первого: ник станет именем профиля.</div>';
- $('rifWorlds').innerHTML=ws.length?ws.map(w=>`<button class="rifCard ${w.id===selWorld?'on':''}" data-w="${w.id}"><span>${esc(w.name)}<small>${new Date(w.updatedAt).toLocaleDateString()}</small></span><span class="rifDel" data-dw="${w.id}" title="Удалить">✕</span></button>`).join('')
+ $('rifWorlds').innerHTML=ws.length?ws.map(w=>`<button class="rifCard ${w.id===selWorld?'on':''}" data-w="${w.id}"><span class="rifAvatar">🗺️</span><span class="rifCardMain">${esc(w.name)}<small>создан ${fmtD(w.createdAt)} · пройдено ${Math.round(w.distance??w.distanceM??0)} м · плит ${Array.isArray(w.raftTiles)?w.raftTiles.length:(w.tiles??6)}</small></span><span class="rifIconBtn" data-ew="${w.id}" title="Переименовать">✏️</span><span class="rifIconBtn" data-dw="${w.id}" title="Удалить">🗑️</span></button>`).join('')
   :'<div class="rifEmpty">Миров нет — создайте первый: плот, острова и дрейф живут здесь.</div>';
- root.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dp)return;selPlayer=b.dataset.p;renderLists();renderAction();});
- root.querySelectorAll('[data-w]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dw)return;selWorld=b.dataset.w;renderLists();renderAction();});
+ root.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dp||e.target.dataset.ep)return;selPlayer=b.dataset.p;renderLists();renderAction();});
+ root.querySelectorAll('[data-w]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dw||e.target.dataset.ew)return;selWorld=b.dataset.w;renderLists();renderAction();});
+ root.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>{const p=ps.find(x=>x.id===b.dataset.ep);const n=prompt('Имя персонажа',p?.name||'');if(n&&n.trim()&&S.updatePlayer){S.updatePlayer(b.dataset.ep,{name:n.trim()});renderLists();}});
+ root.querySelectorAll('[data-ew]').forEach(b=>b.onclick=()=>{const w=ws.find(x=>x.id===b.dataset.ew);const n=prompt('Название мира',w?.name||'');if(n&&n.trim()&&S.updateWorld){S.updateWorld(b.dataset.ew,{name:n.trim()});renderLists();}});
  root.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{if(confirm('Удалить персонажа и его вещи?')){S.removePlayer(b.dataset.dp);renderLists();renderAction();}});
  root.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>{if(confirm('Удалить мир?')){S.removeWorld(b.dataset.dw);renderLists();renderAction();}});
 }
@@ -210,7 +239,7 @@ function openModal(kind){
   const qBtn=(q,label)=>`<button class="rifChip" data-q="${q}" style="${st.quality===q?'background:#f5b93f;color:#17303c;border-color:#f5b93f':''}">${label}</button>`;
   $('rifModalBody').innerHTML=`
    <div class="rifSetRow"><span>🎚️ Общая громкость</span><input type="range" id="rifVolMaster" min="0" max="100" value="${Math.round(st.master*100)}"><b id="rifVolMasterVal" style="min-width:42px;text-align:right">${Math.round(st.master*100)}%</b></div>
-   <div class="rifSetRow"><span>✨ Качество</span><div style="display:flex;gap:8px">${qBtn('low','Низкое')}${qBtn('medium','Среднее')}${qBtn('high','Высокое')}</div></div>`;
+   <div class="rifSetRow"><span>✨ Качество</span><div class="rifQBtns">${qBtn('low','Низкое')}${qBtn('medium','Среднее')}${qBtn('high','Высокое')}</div></div>`;
   $('rifVolMaster').oninput=ev=>{st.master=+ev.target.value/100;$('rifVolMasterVal').textContent=ev.target.value+'%';apply();};
   root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{st.quality=b.dataset.q;apply();openModal('settings');});
   apply();
@@ -223,8 +252,8 @@ function openModal(kind){
      <button class="rifChip" data-role="host">🏠 Я хост</button>
      <button class="rifChip" data-role="guest">🎒 Я гость</button>
      <input class="rifIn rifCode" id="rifCode" placeholder="Код комнаты" inputmode="numeric" maxlength="6">
-     <button class="rifPlay" id="rifAction">Выберите роль</button>
     </div>
+    <button class="rifPlay" id="rifAction">Выберите роль</button>
     <div id="rifNetStatusMenu" style="margin-top:14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);border-radius:12px;padding:12px 15px;font-size:14.5px;font-weight:700">Статус: не подключено</div>`);
  bindForms();renderLists();renderAction();
  if(kind==='net'){
