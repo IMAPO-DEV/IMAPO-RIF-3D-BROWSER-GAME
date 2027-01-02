@@ -357,7 +357,7 @@ function attachHair(headBone,headGroup,file,hide=[]){
       const hs=hb.getSize(new THREE.Vector3()),hc=hb.getCenter(new THREE.Vector3());
       const k=.44/Math.max(hs.x,.001);
       hair.scale.setScalar(k);
-      hair.position.set(-hc.x*k,-hc.y*k+.02,-hc.z*k);
+      hair.position.set(-hc.x*k,-hc.y*k-.085,-hc.z*k);
     }
     headBone.add(hair);
     (headGroup.userData.procHair||[]).forEach(o=>o.visible=false);
