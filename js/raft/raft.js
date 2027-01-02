@@ -89,10 +89,10 @@ function buildRaftTiles(k,L8,FX,BZ,AB,w1,N8,tU){
    for(let bx of[-0.58,0.58])C.push({geo:new XZ(0.225,0.032,6,14),mat:ropeMat,matrix:w1(ox+bx,-0.02,oz+bz,0,Math.PI/2,0)});
   }
   // доски плитки, у каждой свой оттенок и лёгкий перекос
-  for(let pi=0;pi<5;pi++){
-   let pz=oz-0.588+pi*0.294;
+  for(let pi=0;pi<4;pi++){
+   let pz=oz-0.55125+pi*0.3675;
    let jitter=((ti*7+pi*3)%5-2)*0.004;
-   C.push({geo:new j9(RAFT_TILE-0.04,0.12,0.27),mat:plankMats[(ti+pi)%4],cast:true,receive:true,matrix:w1(ox+jitter,0.26,pz,0,jitter*0.6,0)});
+   C.push({geo:new j9(RAFT_TILE-0.04,0.12,0.34),mat:plankMats[(ti+pi)%4],cast:true,receive:true,matrix:w1(ox+jitter,0.26,pz,0,jitter*0.6,0)});
    for(let nx of[-0.62,0.62])C.push({geo:new X9(0.022,0.022,0.02,6),mat:nailMat,matrix:w1(ox+nx,0.325,pz)});
   }
   // торцевые балки плитки

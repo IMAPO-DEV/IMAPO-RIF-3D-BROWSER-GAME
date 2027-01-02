@@ -98,7 +98,7 @@ const seaMesh=new THREE.Mesh(sea,new THREE.ShaderMaterial({
   c=mix(c,rifSky(rf,0),F);
   float sp=max(dot(rf,sun),0.0);c+=vec3(1.0,0.78,0.45)*(pow(sp,220.0)*1.5+pow(sp,48.0)*0.22);
   float lace=smoothstep(0.42,0.7,rifN(p*3.5+vec2(t*0.06,-t*0.05)));
-  vec2 q=abs(p)-vec2(3.1,2.3);float d=length(max(q,0.0))+min(max(q.x,q.y),0.0);
+  vec2 q=abs(p)-vec2(3.0,1.55);float d=length(max(q,0.0))+min(max(q.x,q.y),0.0);
   float foam=smoothstep(1.0,0.0,d+0.5*rifN(p*2.0+t))*lace+smoothstep(0.17,0.27,y+a*0.08)*lace*0.6;
   c=mix(c,vec3(0.93,0.9,0.85),clamp(foam,0.0,1.0)*0.8);
   float alpha=mix(0.74,0.96,clamp(F*1.6+foam,0.0,1.0));alpha=mix(alpha,1.0,smoothstep(25.0,120.0,dist));
@@ -134,19 +134,24 @@ function limb(p,a,b,r,m,r2=r){
 }
 
 const raft=new THREE.Group(); scene.add(raft);
-for(let i=0;i<11;i++)for(const s of[-1,1]){const p=box(2.95,.18,.4,woods[(i*2+s+3)%3],raft,s*1.5+R()*.08,-.09,(i-5)*.42);p.rotation.y=(R()-.5)*.012;}
-for(const x of[-2.5,0,2.5]){const b=box(.38,.24,4.65,darkW,raft,x,-.3,0);b.rotation.y=(R()-.5)*.01;} // доски-поплавки вместо брёвен
-limb(raft,[-2.6,0,-1.8],[-2.6,3.2,-1.8],.08,darkW);
-limb(raft,[-2.6,3.1,-1.8],[-1.9,3.1,-1.8],.05,darkW);
+const TILE=1.47,tiles=[[-1.5,-.5],[-.5,-.5],[.5,-.5],[1.5,-.5],[-1.5,.5],[-.5,.5],[.5,.5]];
+tiles.forEach(([gx,gz],ti)=>{const ox=gx*TILE,oz=gz*TILE;
+ for(const bz of[-.42,.42])limb(raft,[ox-TILE/2+.04,-.34,oz+bz],[ox+TILE/2-.04,-.34,oz+bz],.19,darkW);
+ for(let pi=0;pi<4;pi++){const pz=oz-.55125+pi*.3675,j=((ti*7+pi*3)%5-2)*.004;
+  const p=box(TILE-.04,.12,.34,woods[(ti+pi)%3],raft,ox+j,-.06,pz);p.rotation.y=j*.6;}
+ for(const bx of[-TILE/2+.07,TILE/2-.07])box(.14,.16,TILE-.04,darkW,raft,ox+bx,-.12,oz);
+});
+// фонарь на выступающей плитке, как в игре: стойка в углу, кронштейн внутрь
+limb(raft,[2.72,0,-1.28],[2.72,2.05,-1.28],.055,darkW);
+limb(raft,[2.72,2.02,-1.28],[2.14,2.02,-1.28],.04,darkW);
+box(.3,.09,.3,darkW,raft,2.72,.045,-1.28);
 const glow=new THREE.MeshBasicMaterial({color:0xffd58a});
-mesh(new THREE.CylinderGeometry(.14,.17,.3,8),glow,raft,-1.9,2.75,-1.8);
-mesh(new THREE.ConeGeometry(.27,.18,8),mat(0x2d2a2a),raft,-1.9,3,-1.8);
-const lamp=new THREE.PointLight(0xffa94d,6,7);lamp.position.set(-1.9,2.7,-1.8);raft.add(lamp);
-const bar=mesh(new THREE.CylinderGeometry(.35,.35,.8,14),woods[1],raft,1.8,.4,-1.7);
+mesh(new THREE.CylinderGeometry(.13,.16,.28,8),glow,raft,2.14,1.72,-1.28);
+mesh(new THREE.ConeGeometry(.25,.17,8),mat(0x2d2a2a),raft,2.14,1.95,-1.28);
+const lamp=new THREE.PointLight(0xffa94d,6,7);lamp.position.set(2.14,1.7,-1.28);raft.add(lamp);
+const bar=mesh(new THREE.CylinderGeometry(.35,.35,.8,14),woods[1],raft,.35,.4,-.82);
 for(const y of[-.25,.25])mesh(new THREE.TorusGeometry(.36,.03,6,20),mat(0x33302e),bar,0,y,0).rotation.x=Math.PI/2;
-limb(raft,[2.8,0,-2.1],[2.8,2.2,-2.1],.04,darkW);
-const sock=new THREE.Group();sock.position.set(2.8,2.15,-2.1);raft.add(sock);
-limb(sock,[0,0,0],[.5,-.08,0],.09,mat(0xd94f3d));limb(sock,[.5,-.08,0],[.65,-.35,0],.1,mat(0xeee3cc));
+
 
 function cloth(base){
   const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,128,128);
@@ -245,7 +250,7 @@ function solveArm(A,target,pole){
   A.el.quaternion.copy(_q1.clone().invert().multiply(_q2));
 }
 
-const fisher=new THREE.Group();fisher.position.set(2.7,0,.7);fisher.rotation.y=1.25;raft.add(fisher);
+const fisher=new THREE.Group();fisher.position.set(.95,0,.95);fisher.rotation.y=1.25;raft.add(fisher);
 const shirtF=cloth('#b9852a');
 const fPelvis=bone(fisher,0,.13,0);
 const body=bone(fPelvis,0,0,0);torso(body,[0,0,0],[0,.72,.04],shirtF);
@@ -257,7 +262,7 @@ fArmR.sh.rotation.set(-.30,0,-.28);fArmR.el.rotation.x=-1.14;
 const fh=bone(body,0,1.02,.07);fh.add(head(new THREE.Group(),0x4a2a16,false,true));strawHat(fh,0,.205,-.02).rotation.x=-.1;
 
 const aimArmQ=(A,dir,fore)=>{const q=new THREE.Quaternion().setFromUnitVectors(V(0,-1,0),dir.normalize());A.sh.quaternion.copy(q);const q2=new THREE.Quaternion().setFromUnitVectors(V(0,-1,0),fore.normalize());A.el.quaternion.copy(q.clone().invert().multiply(q2));};
-const gazer=new THREE.Group();gazer.position.set(-1,0,-1.1);gazer.rotation.y=-2.5;raft.add(gazer);
+const gazer=new THREE.Group();gazer.position.set(-1.55,0,-.72);gazer.rotation.y=-2.5;raft.add(gazer);
 const shirtG=cloth('#127f82');
 const gPelvis=bone(gazer,0,.94,0);const gSpine=bone(gPelvis,0,0,0);torso(gSpine,[0,0,0],[0,.76,0],shirtG);
 const gLegL=leg(gPelvis,-.12,0,0,.44,.26,.18),gLegR=leg(gPelvis,.12,0,0,.44,.26,.18);
@@ -268,7 +273,7 @@ aimArmQ(gArmR,V(.72,-.68,-.05),V(-.78,-.55,.12));
 const gh=bone(gSpine,0,1.0,0);gh.add(head(new THREE.Group(),0xa8501e,false,false,true));
 const band=mesh(new THREE.TorusGeometry(.242,.034,6,24),cloth('#b33a32'),gh,0,.13,-.01);band.rotation.x=Math.PI/2-.2;
 
-const sleeper=new THREE.Group();sleeper.position.set(-.5,.16,1.35);raft.add(sleeper);
+const sleeper=new THREE.Group();sleeper.position.set(-1.05,.16,.78);raft.add(sleeper);
 const shirtS=cloth('#9d3e55');
 box(.55,.14,.7,cloth('#d8ccb0'),sleeper,-1.2,-.09,0);
 const sPelvis=bone(sleeper,.05,0,0);
@@ -287,7 +292,7 @@ aimArm(sArmR,V(-.22,.12,.97),V(-.13,-.86,.48));
 const sh=bone(chest,.15,1.08,0);sh.rotation.x=-.25;sh.add(head(new THREE.Group(),0x1d1410,true,false));
 const hat=strawHat(sleeper,-1.12,-.14,.78);hat.rotation.set(.05,.4,.04);
 
-const fourth=new THREE.Group();fourth.position.set(1.8,0,-1.7);fourth.rotation.y=-.55;raft.add(fourth);
+const fourth=new THREE.Group();fourth.position.set(.35,0,-.82);fourth.rotation.y=-.55;raft.add(fourth);
 const dress=cloth('#d96b43');
 const f4Pelvis=bone(fourth,0,.86,0);const f4Spine=bone(f4Pelvis,0,0,0);
 const f4Torso=torso(f4Spine,[0,0,0],[0,.72,.03],dress);f4Torso.scale.x=.86;
@@ -412,7 +417,7 @@ const drops=Array.from({length:30},()=>{const d=ball(.022,white,scene);d.castSha
 const rings=[0,1,2].map(()=>{const r=new THREE.Mesh(new THREE.RingGeometry(.92,1,40),new THREE.MeshBasicMaterial({color:0xfff0dc,transparent:true,depthWrite:false}));r.rotation.x=-Math.PI/2;scene.add(r);return r;});
 
 const pailM=new THREE.MeshStandardMaterial({color:0x7d8a90,metalness:.7,roughness:.4,side:THREE.DoubleSide});
-const pail=mesh(new THREE.CylinderGeometry(.24,.18,.38,18,1,true),pailM,raft,2.4,.19,1.75);
+const pail=mesh(new THREE.CylinderGeometry(.24,.18,.38,18,1,true),pailM,raft,1.18,.19,.28);
 mesh(new THREE.CylinderGeometry(.185,.185,.025,18),pailM,pail,0,-.185,0);
 mesh(new THREE.TorusGeometry(.24,.016,8,24),pailM,pail,0,.19,0).rotation.x=Math.PI/2;
 mesh(new THREE.CylinderGeometry(.215,.215,.02,18),soft(0x2e6b7a,.15),pail,0,.1,0);
@@ -587,7 +592,7 @@ renderer.setAnimationLoop(()=>{
   solveArm(f4ArmR,V(.07,mug.position.y-.86,mug.position.z),V(1,-1,-.3));
   f4LegL.knee.rotation.x=1.25+Math.sin(t*2.2)*.16;f4LegR.knee.rotation.x=1.25+Math.sin(t*2.2+2.4)*.16;
   f4h.rotation.x=Math.sin(t*.8)*.05-.12*sip;
-  sock.rotation.y=Math.sin(t*2.3)*.25;
+  
   lamp.intensity=6+Math.sin(t*13)*.4+Math.sin(t*7)*.4;
   const c=t%16,nib=c>6&&c<8?Math.max(0,Math.sin(c*11))*.09:0,fight=smooth(8,8.5,c)*(1-smooth(14.5,15.5,c)),out=smooth(10.5,12,c)*(1-smooth(14,15,c));
   body.rotation.x=-.28*fight+(fight?Math.sin(t*9)*.025*(1-out):0);
