@@ -24,7 +24,7 @@ if(entered){
     const roleBtn=(on,label)=>'<button disabled style="border:1px solid rgba(255,255,255,.35);border-radius:11px;padding:10px 13px;font-weight:700;cursor:default;'+(on?'background:#f5b93f;color:#17303c':'background:rgba(255,255,255,.1);color:#fff')+'">'+label+'</button>';
     const card=(title,name,sub)=>'<div><div style="font-weight:900;margin-bottom:12px">'+title+'</div><div style="border:1px solid #f5b93f;background:rgba(245,185,63,.18);border-radius:14px;padding:13px 15px;font-weight:800">'+esc(name)+(sub?'<small style="display:block;font-weight:500;opacity:.72;margin-top:2px">'+sub+'</small>':'')+'</div></div>';
     const wrap=document.createElement('div');
-    wrap.style.cssText='position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(6,26,38,.45);backdrop-filter:blur(6px);font-family:system-ui,sans-serif;color:#fff;padding:14px;box-sizing:border-box';
+    wrap.style.cssText='position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(6,26,38,.45);backdrop-filter:blur(6px);font-family:Fraunces,Georgia,serif;color:#fff;padding:14px;box-sizing:border-box';
     wrap.innerHTML=
     '<div style="width:min(1060px,96vw);background:rgba(9,32,46,.92);border:1px solid rgba(110,190,230,.45);border-radius:20px;padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.55)">'+
       '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:13px 16px;font-size:19px;font-weight:900">👥 Сетевая игра: выбор персонажа</div>'+
@@ -81,7 +81,7 @@ if(entered){
 }
 let selPlayer=S.lastPlayerId,selWorld=S.lastWorldId,variant=0,mode=null,role=null;
 const css=document.createElement('style');css.textContent=`
-#rifSplash{position:fixed;inset:0;z-index:9999;pointer-events:none;font-family:system-ui,sans-serif;color:#fff;overflow:hidden}
+#rifSplash{position:fixed;inset:0;z-index:9999;pointer-events:none;font-family:Fraunces,Georgia,serif;color:#fff;overflow:hidden}
 #rifSplash iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:auto}
 .rifTag{position:absolute;top:23vh;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.65)}
 .rifTag b{display:block;letter-spacing:.42em;text-indent:.42em;font-size:15px}
@@ -125,16 +125,12 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 const root=document.createElement('div');root.id='rifSplash';
 root.innerHTML=`
-<div class="rifTag"><b>ВЫЖИВАНИЕ НА ВОДЕ</b>
-<span>Плот не останавливается. Лови крюком мусор и одежду, рви лишнее на тряпки, куй копьё и киянку — и не дай глубине услышать твои шаги.</span></div>
 <div class="rifMain" id="rifMain">
  <div class="rifBtns">
   <button class="rifBig rifLocal" id="rifGoLocal">🎮 Локальная игра</button>
   <button class="rifBig rifNet" id="rifGoNet">👥 Вместе</button>
   <button class="rifBig rifSet" id="rifGoSet">⚙️ Настройки</button>
  </div>
- <div class="rifChips"><span>👤 персонажи отдельно</span><span>🗺️ миры отдельно</span><span>🎒 инвентарь ходит с тобой</span></div>
- <div class="rifHint" id="rifHint"></div>
 </div>
 <div class="rifModal" id="rifModal">
  <div class="rifHead"><span id="rifModalTitle"></span><button class="rifX" id="rifClose">✕</button></div>
@@ -143,10 +139,6 @@ root.innerHTML=`
 document.body.appendChild(root);
 const $=id=>root.querySelector('#'+id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function hint(){
- const ps=S.listPlayers();
- $('rifHint').innerHTML=(ps.length?'Выбери, как играть':'Создай первого персонажа, чтобы начать')+'<small>нажми на воду — будет плюх · камеру можно крутить мышью</small>';
-}
 function colsHTML(){
  return `<div class="rifCols">
   <div><div class="rifColHead"><span>👤 Персонажи</span><button class="rifCreate" id="rifNewPBtn">+ Создать</button></div>
@@ -169,7 +161,7 @@ function renderLists(){
   :'<div class="rifEmpty">Миров нет — создайте первый: плот, острова и дрейф живут здесь.</div>';
  root.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dp)return;selPlayer=b.dataset.p;renderLists();renderAction();});
  root.querySelectorAll('[data-w]').forEach(b=>b.onclick=e=>{if(e.target.dataset.dw)return;selWorld=b.dataset.w;renderLists();renderAction();});
- root.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{if(confirm('Удалить персонажа и его вещи?')){S.removePlayer(b.dataset.dp);renderLists();renderAction();hint();}});
+ root.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{if(confirm('Удалить персонажа и его вещи?')){S.removePlayer(b.dataset.dp);renderLists();renderAction();}});
  root.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>{if(confirm('Удалить мир?')){S.removeWorld(b.dataset.dw);renderLists();renderAction();}});
 }
 function bindForms(){
@@ -180,7 +172,7 @@ function bindForms(){
  $('rifNewPBtn').onclick=()=>{$('rifPForm').classList.toggle('open');$('rifPName').focus();};
  $('rifNewWBtn').onclick=()=>{$('rifWForm').classList.toggle('open');$('rifWName').focus();};
  $('rifNewP').onclick=()=>{let ap={item:'shirt',variant,clothingId:'teal'};try{ap.clothingId=YQ[variant].id;}catch(e){}
-  const p=S.createPlayer($('rifPName').value,ap);selPlayer=p.id;$('rifPForm').classList.remove('open');renderLists();renderAction();hint();};
+  const p=S.createPlayer($('rifPName').value,ap);selPlayer=p.id;$('rifPForm').classList.remove('open');renderLists();renderAction();};
  $('rifNewW').onclick=()=>{const w=S.createWorld($('rifWName').value);selWorld=w.id;$('rifWForm').classList.remove('open');renderLists();renderAction();};
 }
 function enter(net){
@@ -205,33 +197,21 @@ function openModal(kind){
  mode=kind;role=null;
  $('rifModal').classList.add('open');$('rifMain').style.visibility='hidden';
  if(kind==='settings'){
-  $('rifModalTitle').textContent='⚙️ Настройки';
-  const SCENE_KEY='rif-records-rif-scene-settings';
-  const DEF={enabled:true,master:.8,ocean:.8,steps:.85,voice:.8};
-  const loadRec=()=>{let all=[];try{all=JSON.parse(localStorage.getItem(SCENE_KEY))||[]}catch(e){} if(!Array.isArray(all))all=[];
-   const rec=[...all].sort((a,b)=>String(a.updated_at??a.created_at??'').localeCompare(String(b.updated_at??b.created_at??''))).pop()||null;
-   return {all,rec,value:(rec&&rec.value&&typeof rec.value==='object')?rec.value:{}};};
-  const num=(v,d)=>typeof v==='number'&&Number.isFinite(v)?Math.min(1,Math.max(0,v)):d;
-  const init=loadRec().value, is=(init.sound&&typeof init.sound==='object')?init.sound:{};
-  let sound={enabled:typeof is.enabled==='boolean'?is.enabled:DEF.enabled,master:num(is.master,DEF.master),ocean:num(is.ocean,DEF.ocean),steps:num(is.steps,DEF.steps),voice:num(is.voice,DEF.voice)};
-  let quality=['auto','high','medium','low'].includes(init.quality)?init.quality:'auto';
-  const save=patch=>{const {all,rec,value}=loadRec();const next={...value,...patch};const now=new Date().toISOString();
-   if(rec){rec.value=next;rec.updated_at=now;}else all.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),value:next,created_at:now,updated_at:now});
-   try{localStorage.setItem(SCENE_KEY,JSON.stringify(all))}catch(e){}};
-  const saveSound=()=>save({sound:{...sound}});
-  const row=(label,id,val)=>`<div class="rifSetRow"><span>${label}</span><input type="range" id="${id}" min="0" max="100" value="${Math.round(val*100)}"><b id="${id}Val" style="min-width:42px;text-align:right">${Math.round(val*100)}%</b></div>`;
-  const qLabel={auto:'Авто',high:'Высокое',medium:'Среднее',low:'Низкое'};
+  $('rifModalTitle').textContent='⚙️ Настройки заставки';
+  const KEY='rif-splash-settings';
+  let st={master:.8,quality:'medium'};
+  try{const old=JSON.parse(localStorage.getItem(KEY)||'{}');
+   if(typeof old.master==='number')st.master=old.master;
+   if(['low','medium','high'].includes(old.quality))st.quality=old.quality;}catch(e){}
+  const apply=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
+   try{frame.contentWindow.postMessage({type:'rif-splash-settings',settings:st},'*');}catch(e){}};
+  const qBtn=(q,label)=>`<button class="rifChip" data-q="${q}" style="${st.quality===q?'background:#f5b93f;color:#17303c;border-color:#f5b93f':''}">${label}</button>`;
   $('rifModalBody').innerHTML=`
-   <div class="rifSetRow"><span>🔊 Звук</span><button class="rifChip" id="rifSndOn">${sound.enabled?'Включён':'Выключен'}</button></div>
-   ${row('🎚️ Общая громкость','rifVolMaster',sound.master)}
-   ${row('🌊 Океан','rifVolOcean',sound.ocean)}
-   ${row('👣 Шаги','rifVolSteps',sound.steps)}
-   ${row('🗣️ Голос','rifVolVoice',sound.voice)}
-   <div class="rifSetRow"><span>✨ Качество</span><button class="rifChip" id="rifQuality">${qLabel[quality]}</button></div>`;
-  $('rifSndOn').onclick=()=>{sound.enabled=!sound.enabled;$('rifSndOn').textContent=sound.enabled?'Включён':'Выключен';saveSound();};
-  [['rifVolMaster','master'],['rifVolOcean','ocean'],['rifVolSteps','steps'],['rifVolVoice','voice']].forEach(([id,key])=>{
-   $(id).oninput=e=>{sound[key]=+e.target.value/100;$(id+'Val').textContent=e.target.value+'%';saveSound();};});
-  $('rifQuality').onclick=()=>{const order=['auto','high','medium','low'];quality=order[(order.indexOf(quality)+1)%order.length];$('rifQuality').textContent=qLabel[quality];save({quality});};
+   <div class="rifSetRow"><span>🎚️ Общая громкость</span><input type="range" id="rifVolMaster" min="0" max="100" value="${Math.round(st.master*100)}"><b id="rifVolMasterVal" style="min-width:42px;text-align:right">${Math.round(st.master*100)}%</b></div>
+   <div class="rifSetRow"><span>✨ Качество</span><div style="display:flex;gap:8px">${qBtn('low','Низкое')}${qBtn('medium','Среднее')}${qBtn('high','Высокое')}</div></div>`;
+  $('rifVolMaster').oninput=ev=>{st.master=+ev.target.value/100;$('rifVolMasterVal').textContent=ev.target.value+'%';apply();};
+  root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{st.quality=b.dataset.q;apply();openModal('settings');});
+  apply();
   return;
  }
  $('rifModalTitle').textContent=kind==='local'?'💾 Локальная игра: персонаж и мир':'👥 Сетевая игра: выбор персонажа';
@@ -265,8 +245,10 @@ $('rifGoNet').onclick=()=>openModal('net');
 $('rifGoSet').onclick=()=>openModal('settings');
 $('rifClose').onclick=closeModal;
 addEventListener('keydown',e=>{if(e.code==='Escape')closeModal();});
-hint();
+
 const frame=document.createElement('iframe');
 frame.src='js/ui/splash-scene.html';frame.title='RIF';
+addEventListener('pointerdown',()=>{try{frame.contentWindow.postMessage({type:'rif-splash-unlock'},'*');}catch(e){}});
+addEventListener('keydown',()=>{try{frame.contentWindow.postMessage({type:'rif-splash-unlock'},'*');}catch(e){}});
 root.prepend(frame);
 })();
