@@ -65,8 +65,6 @@ function buildConnect(W0,x6,nB,g$,U7,VA,openNetSocket,dB,dQ,NQ){
       W0.ws=I;
     })();
   };
-  // Сокет уже подключён из стартового меню (кнопка «Подключиться»):
-  // принимаем его, проигрываем буфер сообщений и не подключаемся заново.
   if(window.__rifPreconnect&&window.__rifPreconnect.ws){
     const pre=window.__rifPreconnect;window.__rifPreconnect=null;
     W0.phase="room";W0.ws=pre.ws;

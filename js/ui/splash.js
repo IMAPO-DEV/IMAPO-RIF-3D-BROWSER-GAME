@@ -69,14 +69,6 @@ if(entered){
     },{once:true});
     addEventListener('rif-net-error',e=>{clearTimeout(timer);fail(e.detail&&e.detail.message);},{once:true});
   }
-  const btn=document.createElement('button');
-  btn.textContent='☰ Меню';btn.title='Вернуться к выбору персонажа и мира';
-  btn.style.cssText='position:fixed;top:12px;left:12px;z-index:9998;border:1px solid rgba(255,255,255,.35);background:rgba(10,35,48,.55);backdrop-filter:blur(10px);color:#fff;border-radius:12px;padding:8px 14px;font:700 14px system-ui,sans-serif;cursor:pointer';
-  btn.onclick=()=>{try{RifSaves.collectFromGame();}catch(e){}
-    try{sessionStorage.removeItem('rif-session');sessionStorage.removeItem('rif-enter');sessionStorage.removeItem('rif-net');}catch(e){}
-    location.reload();};
-  const add=()=>document.body&&document.body.appendChild(btn);
-  if(document.body)add();else addEventListener('DOMContentLoaded',add);
   return;
 }
 let selPlayer=S.lastPlayerId,selWorld=S.lastWorldId,variant=0,mode=null,role=null;
@@ -231,14 +223,13 @@ function openModal(kind){
   root.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;renderAction();if(role==='guest')$('rifCode').focus();});
   $('rifCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);if(e.target.value)role='guest';renderAction();};
  }
- let netReady=null; // {ws,buffer,code,role} после подтверждения сервера
+ let netReady=null;
  const loadScript=src=>new Promise((res,rej)=>{
    const s=document.createElement('script');s.src=src;
    s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s);
  });
  const gval=name=>{try{return eval('typeof '+name+'!=="undefined"?'+name+':undefined');}catch(e){return undefined;}};
  async function preconnect(intent){
-   // Подгружаем только сетевой конфиг и транспорт, игра не запускается.
    if(!gval('openNetSocket')){
      await loadScript('js/net/config.js');
      await loadScript('js/net/transport.js');
@@ -264,7 +255,6 @@ function openModal(kind){
          if(window.__rifNetForward){window.__rifNetForward(m);return;}
          if(done)return;
          if(m&&(m.type==='error'||m.error)){fail(m.message||m.error||'Сервер отклонил подключение');return;}
-         // Первое не-ошибочное сообщение сервера = комната подтверждена.
          done=true;
          resolve({ws,buffer,code:(m&&m.code)||intent.code||null,role:intent.role});
        },
@@ -278,7 +268,6 @@ function openModal(kind){
    });
  }
  async function enterConnected(){
-   // Вход без перезагрузки: сокет уже подключён и передаётся игре.
    sessionStorage.setItem('rif-session',JSON.stringify({playerId:selPlayer,worldId:selWorld}));
    sessionStorage.removeItem('rif-net');sessionStorage.removeItem('rif-enter');
    S.select(selPlayer,selWorld);
@@ -294,7 +283,7 @@ function openModal(kind){
  $('rifAction').onclick=async()=>{
   if(mode==='local'){enter(null);return;}
   const btn=$('rifAction'),st=$('rifNetStatusMenu');
-  if(netReady){ // подключение уже успешно, теперь это вход в комнату
+  if(netReady){
     btn.disabled=true;btn.textContent='Входим…';
     try{await enterConnected();}
     catch(e){btn.disabled=false;btn.textContent='Войти в комнату';
@@ -308,6 +297,7 @@ function openModal(kind){
   const codeEl=$('rifCode');if(codeEl)codeEl.disabled=true;
   try{
     netReady=await preconnect(intent);
+    if(netReady.code&&codeEl)codeEl.value=netReady.code;
     if(st)st.innerHTML='✅ Подключено'+(netReady.code?' · код комнаты <b style="letter-spacing:.2em">'+netReady.code+'</b>':'');
     btn.disabled=false;btn.textContent='Войти в комнату';
   }catch(e){
