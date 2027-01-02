@@ -69,6 +69,14 @@ if(entered){
     },{once:true});
     addEventListener('rif-net-error',e=>{clearTimeout(timer);fail(e.detail&&e.detail.message);},{once:true});
   }
+  const btn=document.createElement('button');
+  btn.textContent='☰ Меню';btn.title='Вернуться к выбору персонажа и мира';
+  btn.style.cssText='position:fixed;top:12px;left:12px;z-index:9998;border:1px solid rgba(255,255,255,.35);background:rgba(10,35,48,.55);backdrop-filter:blur(10px);color:#fff;border-radius:12px;padding:8px 14px;font:700 14px system-ui,sans-serif;cursor:pointer';
+  btn.onclick=()=>{try{RifSaves.collectFromGame();}catch(e){}
+    try{sessionStorage.removeItem('rif-session');sessionStorage.removeItem('rif-enter');sessionStorage.removeItem('rif-net');}catch(e){}
+    location.reload();};
+  const add=()=>document.body&&document.body.appendChild(btn);
+  if(document.body)add();else addEventListener('DOMContentLoaded',add);
   return;
 }
 let selPlayer=S.lastPlayerId,selWorld=S.lastWorldId,variant=0,mode=null,role=null;
@@ -187,25 +195,43 @@ function renderAction(){
  root.querySelectorAll('[data-role]').forEach(b=>b.classList.toggle('on',b.dataset.role===role));
  const st=$('rifNetStatusMenu');
  if(st)st.textContent=!role?'Статус: не подключено, выберите роль'
-   :role==='host'?(selPlayer&&selWorld?'Статус: не подключено':'Статус: нужны персонаж и мир')
-   :(!selPlayer?'Статус: нужен персонаж':code.length===6?'Статус: не подключено':'Статус: введите код из 6 цифр');
+   :role==='host'?(selPlayer&&selWorld?'Статус: не подключено, подключение начнётся после нажатия':'Статус: нужны персонаж и мир')
+   :(!selPlayer?'Статус: нужен персонаж':code.length===6?'Статус: не подключено, подключение начнётся после нажатия':'Статус: введите код из 6 цифр');
  if(!role){btn.disabled=true;btn.textContent='Выберите роль';}
- else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Подключиться':'Нужны персонаж и мир';}
- else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Подключиться':'Введите код из 6 цифр');}
+ else if(role==='host'){btn.disabled=!(selPlayer&&selWorld);btn.textContent=selPlayer&&selWorld?'Создать комнату':'Нужны персонаж и мир';}
+ else{btn.disabled=!(selPlayer&&code.length===6);btn.textContent=!selPlayer?'Нужен персонаж':(code.length===6?'Войти в комнату':'Введите код из 6 цифр');}
 }
 function openModal(kind){
  mode=kind;role=null;
  $('rifModal').classList.add('open');$('rifMain').style.visibility='hidden';
  if(kind==='settings'){
   $('rifModalTitle').textContent='⚙️ Настройки';
-  let st={};try{st=JSON.parse(localStorage.getItem('rif-settings')||'{}');}catch(e){}
+  const SCENE_KEY='rif-records-rif-scene-settings';
+  const DEF={enabled:true,master:.8,ocean:.8,steps:.85,voice:.8};
+  const loadRec=()=>{let all=[];try{all=JSON.parse(localStorage.getItem(SCENE_KEY))||[]}catch(e){} if(!Array.isArray(all))all=[];
+   const rec=[...all].sort((a,b)=>String(a.updated_at??a.created_at??'').localeCompare(String(b.updated_at??b.created_at??''))).pop()||null;
+   return {all,rec,value:(rec&&rec.value&&typeof rec.value==='object')?rec.value:{}};};
+  const num=(v,d)=>typeof v==='number'&&Number.isFinite(v)?Math.min(1,Math.max(0,v)):d;
+  const init=loadRec().value, is=(init.sound&&typeof init.sound==='object')?init.sound:{};
+  let sound={enabled:typeof is.enabled==='boolean'?is.enabled:DEF.enabled,master:num(is.master,DEF.master),ocean:num(is.ocean,DEF.ocean),steps:num(is.steps,DEF.steps),voice:num(is.voice,DEF.voice)};
+  let quality=['auto','high','medium','low'].includes(init.quality)?init.quality:'auto';
+  const save=patch=>{const {all,rec,value}=loadRec();const next={...value,...patch};const now=new Date().toISOString();
+   if(rec){rec.value=next;rec.updated_at=now;}else all.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),value:next,created_at:now,updated_at:now});
+   try{localStorage.setItem(SCENE_KEY,JSON.stringify(all))}catch(e){}};
+  const saveSound=()=>save({sound:{...sound}});
+  const row=(label,id,val)=>`<div class="rifSetRow"><span>${label}</span><input type="range" id="${id}" min="0" max="100" value="${Math.round(val*100)}"><b id="${id}Val" style="min-width:42px;text-align:right">${Math.round(val*100)}%</b></div>`;
+  const qLabel={auto:'Авто',high:'Высокое',medium:'Среднее',low:'Низкое'};
   $('rifModalBody').innerHTML=`
-   <div class="rifSetRow"><span>🔊 Звук</span><input type="range" id="rifVolSfx" min="0" max="100" value="${st.sfx??80}"></div>
-   <div class="rifSetRow"><span>🎵 Музыка</span><input type="range" id="rifVolMusic" min="0" max="100" value="${st.music??60}"></div>
-   <div class="rifSetRow"><span>🌊 Качество воды</span><button class="rifChip" id="rifQuality">${st.quality==='low'?'Низкое':'Высокое'}</button></div>`;
-  const save=()=>{st.sfx=+$('rifVolSfx').value;st.music=+$('rifVolMusic').value;localStorage.setItem('rif-settings',JSON.stringify(st));};
-  $('rifVolSfx').oninput=save;$('rifVolMusic').oninput=save;
-  $('rifQuality').onclick=()=>{st.quality=st.quality==='low'?'high':'low';$('rifQuality').textContent=st.quality==='low'?'Низкое':'Высокое';save();};
+   <div class="rifSetRow"><span>🔊 Звук</span><button class="rifChip" id="rifSndOn">${sound.enabled?'Включён':'Выключен'}</button></div>
+   ${row('🎚️ Общая громкость','rifVolMaster',sound.master)}
+   ${row('🌊 Океан','rifVolOcean',sound.ocean)}
+   ${row('👣 Шаги','rifVolSteps',sound.steps)}
+   ${row('🗣️ Голос','rifVolVoice',sound.voice)}
+   <div class="rifSetRow"><span>✨ Качество</span><button class="rifChip" id="rifQuality">${qLabel[quality]}</button></div>`;
+  $('rifSndOn').onclick=()=>{sound.enabled=!sound.enabled;$('rifSndOn').textContent=sound.enabled?'Включён':'Выключен';saveSound();};
+  [['rifVolMaster','master'],['rifVolOcean','ocean'],['rifVolSteps','steps'],['rifVolVoice','voice']].forEach(([id,key])=>{
+   $(id).oninput=e=>{sound[key]=+e.target.value/100;$(id+'Val').textContent=e.target.value+'%';saveSound();};});
+  $('rifQuality').onclick=()=>{const order=['auto','high','medium','low'];quality=order[(order.indexOf(quality)+1)%order.length];$('rifQuality').textContent=qLabel[quality];save({quality});};
   return;
  }
  $('rifModalTitle').textContent=kind==='local'?'💾 Локальная игра: персонаж и мир':'👥 Сетевая игра: выбор персонажа';
@@ -223,90 +249,14 @@ function openModal(kind){
   root.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;renderAction();if(role==='guest')$('rifCode').focus();});
   $('rifCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);if(e.target.value)role='guest';renderAction();};
  }
- let netReady=null;
- const loadScript=src=>new Promise((res,rej)=>{
-   const s=document.createElement('script');s.src=src;
-   s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s);
- });
- const gval=name=>{try{return eval('typeof '+name+'!=="undefined"?'+name+':undefined');}catch(e){return undefined;}};
- async function preconnect(intent){
-   if(!gval('openNetSocket')){
-     await loadScript('js/net/config.js');
-     await loadScript('js/net/transport.js');
-   }
-   const VA=gval('VA'),FA=gval('FA'),U7=gval('U7');
-   const wake=gval('wakeNetServer'),open=gval('openNetSocket');
-   if(!open||!VA)throw new Error('Сетевой модуль не загрузился');
-   if(wake&&FA)await wake(FA);
-   await window.__rifBuildReady;
-   return new Promise((resolve,reject)=>{
-     const buffer=[];let opened=false,done=false;
-     const fail=m=>{if(!done){done=true;reject(new Error(m));}};
-     const ws=open(VA,{
-       onOpen:()=>{
-         opened=true;
-         const msg=intent.role==='host'
-           ?{type:'create',name:intent.name,version:(window.__rifBuildHash||U7)}
-           :{type:'join',code:intent.code,name:intent.name,version:(window.__rifBuildHash||U7)};
-         if(ws.send)ws.send(JSON.stringify(msg));
-       },
-       onMessage:m=>{
-         buffer.push(m);
-         if(window.__rifNetForward){window.__rifNetForward(m);return;}
-         if(done)return;
-         if(m&&(m.type==='error'||m.error)){fail(m.message||m.error||'Сервер отклонил подключение');return;}
-         done=true;
-         resolve({ws,buffer,code:(m&&m.code)||intent.code||null,role:intent.role});
-       },
-       onError:()=>{if(!opened)fail('Сервер недоступен');},
-       onClose:()=>{
-         if(window.__rifNetClose){window.__rifNetClose();return;}
-         if(!done)fail(opened?(intent.role==='host'?'Сервер закрыл соединение, комната не создана':'Комната не найдена или код неверный'):'Сервер недоступен');
-       }
-     });
-     setTimeout(()=>fail('Сервер не ответил. Проверь интернет и попробуй ещё раз.'),90000);
-   });
- }
- async function enterConnected(){
-   sessionStorage.setItem('rif-session',JSON.stringify({playerId:selPlayer,worldId:selWorld}));
-   sessionStorage.removeItem('rif-net');sessionStorage.removeItem('rif-enter');
-   S.select(selPlayer,selWorld);
-   window.__rifSession={playerId:selPlayer,worldId:selWorld};
-   window.__rifEntered=true;
-   window.__rifPreconnect=netReady;
-   const html=await (await fetch(location.href)).text();
-   const srcs=[...new Set([...html.matchAll(/["']([^"']+\.js)["']/g)].map(m=>m[1]))]
-     .filter(s=>!/splash|saves/.test(s));
-   root.remove();
-   for(const src of srcs)await loadScript(src);
- }
- $('rifAction').onclick=async()=>{
+ $('rifAction').onclick=()=>{
   if(mode==='local'){enter(null);return;}
-  const btn=$('rifAction'),st=$('rifNetStatusMenu');
-  if(netReady){
-    btn.disabled=true;btn.textContent='Входим…';
-    try{await enterConnected();}
-    catch(e){btn.disabled=false;btn.textContent='Войти в комнату';
-      if(st)st.textContent='❌ Не удалось запустить игру: '+e.message;}
-    return;
-  }
-  const intent={role,code:role==='guest'?$('rifCode').value:null,name:S.getPlayer(selPlayer)?.name||'Выживший'};
-  btn.disabled=true;btn.textContent='Подключение…';
+  const btn=$('rifAction');btn.disabled=true;btn.textContent='Войти в комнату';
+  const st=$('rifNetStatusMenu');
   if(st)st.textContent=role==='host'?'⏳ Создаём комнату, ждём ответ сервера…':'⏳ Подключаемся к комнате, ждём ответ сервера…';
   root.querySelectorAll('[data-role]').forEach(b=>b.disabled=true);
   const codeEl=$('rifCode');if(codeEl)codeEl.disabled=true;
-  try{
-    netReady=await preconnect(intent);
-    if(netReady.code&&codeEl)codeEl.value=netReady.code;
-    if(st)st.innerHTML='✅ Подключено'+(netReady.code?' · код комнаты <b style="letter-spacing:.2em">'+netReady.code+'</b>':'');
-    btn.disabled=false;btn.textContent='Войти в комнату';
-  }catch(e){
-    netReady=null;
-    if(st)st.textContent='❌ '+e.message;
-    btn.disabled=false;btn.textContent='Подключиться';
-    root.querySelectorAll('[data-role]').forEach(b=>b.disabled=false);
-    if(codeEl)codeEl.disabled=false;
-  }
+  enter({role,code:role==='guest'?$('rifCode').value:null,name:S.getPlayer(selPlayer)?.name||'Выживший'});
  };
 }
 function closeModal(){$('rifModal').classList.remove('open');$('rifMain').style.visibility='';mode=null;}
