@@ -79,6 +79,7 @@ if(entered){
   if(document.body)add();else addEventListener('DOMContentLoaded',add);
   return;
 }
+let netReady=null;
 let selPlayer=S.lastPlayerId,selWorld=S.lastWorldId,variant=0,mode=null,role=null;
 const css=document.createElement('style');css.textContent=`
 #rifSplash{position:fixed;inset:0;z-index:9999;pointer-events:none;font-family:Fraunces,Georgia,serif;color:#fff;overflow:hidden}
@@ -184,6 +185,7 @@ function renderAction(){
  const btn=$('rifAction');if(!btn)return;
  if(mode==='local'){btn.disabled=!(selPlayer&&selWorld);btn.textContent='ИГРАТЬ';return;}
  const code=($('rifCode')?.value||'').replace(/\D/g,'');
+ if(netReady){btn.disabled=false;btn.textContent='Войти в комнату';return;}
  root.querySelectorAll('[data-role]').forEach(b=>b.classList.toggle('on',b.dataset.role===role));
  const st=$('rifNetStatusMenu');
  if(st)st.textContent=!role?'Статус: не подключено, выберите роль'
@@ -229,14 +231,89 @@ function openModal(kind){
   root.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;renderAction();if(role==='guest')$('rifCode').focus();});
   $('rifCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);if(e.target.value)role='guest';renderAction();};
  }
- $('rifAction').onclick=()=>{
+ const loadScript=src=>new Promise((res,rej)=>{
+   const s=document.createElement('script');s.src=src;
+   s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s);
+ });
+ const gval=name=>{try{return eval('typeof '+name+'!=="undefined"?'+name+':undefined');}catch(e){return undefined;}};
+ async function preconnect(intent){
+   if(!gval('openNetSocket')){
+     await loadScript('js/net/config.js');
+     await loadScript('js/net/transport.js');
+   }
+   const VA=gval('VA'),FA=gval('FA'),U7=gval('U7');
+   const wake=gval('wakeNetServer'),open=gval('openNetSocket');
+   if(!open||!VA)throw new Error('Сетевой модуль не загрузился');
+   if(wake&&FA)await wake(FA);
+   await window.__rifBuildReady;
+   return new Promise((resolve,reject)=>{
+     const buffer=[];let opened=false,done=false;
+     const fail=m=>{if(!done){done=true;reject(new Error(m));}};
+     const ws=open(VA,{
+       onOpen:()=>{
+         opened=true;
+         const msg=intent.role==='host'
+           ?{type:'create',name:intent.name,version:(window.__rifBuildHash||U7)}
+           :{type:'join',code:intent.code,name:intent.name,version:(window.__rifBuildHash||U7)};
+         if(ws.send)ws.send(JSON.stringify(msg));
+       },
+       onMessage:m=>{
+         buffer.push(m);
+         if(window.__rifNetForward){window.__rifNetForward(m);return;}
+         if(done)return;
+         if(m&&(m.type==='error'||m.error)){fail(m.message||m.error||'Сервер отклонил подключение');return;}
+         done=true;
+         resolve({ws,buffer,code:(m&&m.code)||intent.code||null,role:intent.role});
+       },
+       onError:()=>{if(!opened)fail('Сервер недоступен');},
+       onClose:()=>{
+         if(window.__rifNetClose){window.__rifNetClose();return;}
+         if(!done)fail(opened?(intent.role==='host'?'Сервер закрыл соединение, комната не создана':'Комната не найдена или код неверный'):'Сервер недоступен');
+       }
+     });
+     setTimeout(()=>fail('Сервер не ответил. Проверь интернет и попробуй ещё раз.'),90000);
+   });
+ }
+ async function enterConnected(){
+   sessionStorage.setItem('rif-session',JSON.stringify({playerId:selPlayer,worldId:selWorld}));
+   sessionStorage.removeItem('rif-net');sessionStorage.removeItem('rif-enter');
+   S.select(selPlayer,selWorld);
+   window.__rifSession={playerId:selPlayer,worldId:selWorld};
+   window.__rifEntered=true;
+   window.__rifPreconnect=netReady;
+   const html=await (await fetch(location.href)).text();
+   const srcs=[...new Set([...html.matchAll(/["']([^"']+\.js)["']/g)].map(m=>m[1]))]
+     .filter(s=>!/splash|saves/.test(s));
+   root.remove();
+   for(const src of srcs)await loadScript(src);
+ }
+ $('rifAction').onclick=async()=>{
   if(mode==='local'){enter(null);return;}
-  const btn=$('rifAction');btn.disabled=true;btn.textContent='Войти в комнату';
-  const st=$('rifNetStatusMenu');
+  const btn=$('rifAction'),st=$('rifNetStatusMenu');
+  if(netReady){
+    btn.disabled=true;btn.textContent='Входим…';
+    try{await enterConnected();}
+    catch(e){btn.disabled=false;btn.textContent='Войти в комнату';
+      if(st)st.textContent='❌ Не удалось запустить игру: '+e.message;}
+    return;
+  }
+  const intent={role,code:role==='guest'?$('rifCode').value:null,name:S.getPlayer(selPlayer)?.name||'Выживший'};
+  btn.disabled=true;btn.textContent='Подключение…';
   if(st)st.textContent=role==='host'?'⏳ Создаём комнату, ждём ответ сервера…':'⏳ Подключаемся к комнате, ждём ответ сервера…';
   root.querySelectorAll('[data-role]').forEach(b=>b.disabled=true);
   const codeEl=$('rifCode');if(codeEl)codeEl.disabled=true;
-  enter({role,code:role==='guest'?$('rifCode').value:null,name:S.getPlayer(selPlayer)?.name||'Выживший'});
+  try{
+    netReady=await preconnect(intent);
+    if(netReady.code&&codeEl)codeEl.value=netReady.code;
+    if(st)st.innerHTML='✅ Подключено'+(netReady.code?' · код комнаты <b style="letter-spacing:.2em">'+netReady.code+'</b>':'');
+    btn.disabled=false;btn.textContent='Войти в комнату';
+  }catch(e){
+    netReady=null;
+    if(st)st.textContent='❌ '+e.message;
+    btn.disabled=false;btn.textContent='Подключиться';
+    root.querySelectorAll('[data-role]').forEach(b=>b.disabled=false);
+    if(codeEl)codeEl.disabled=false;
+  }
  };
 }
 function closeModal(){$('rifModal').classList.remove('open');$('rifMain').style.visibility='';mode=null;}
