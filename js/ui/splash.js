@@ -103,7 +103,7 @@ const css=document.createElement('style');css.textContent=`
 .rifHead{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:13px 16px;font-size:19px;font-weight:900}
 .rifX{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;width:40px;height:40px;border-radius:11px;font-size:17px;cursor:pointer;flex:none}
 .rifCols{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:18px}
-@media(max-width:700px){.rifCols{grid-template-columns:1fr;gap:16px}.rifTag{top:19vh}.rifBig{padding:15px 20px}.rifModal{width:94vw;padding:16px;border-radius:22px}.rifHead{font-size:16.5px;padding:12px 14px}.rifNetRow{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px}.rifNetRow .rifChip{padding:11px 6px;font-size:13.5px;white-space:nowrap}.rifCode{width:auto;min-width:0}.rifNetRow .rifPlay{grid-column:1/-1}.rifEmpty{text-align:center;padding:18px 14px}}
+@media(max-width:700px){.rifCols{grid-template-columns:1fr}.rifTag{top:19vh}.rifBig{padding:15px 20px}}
 .rifColHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:900;font-size:16px}
 .rifCreate{border:0;border-radius:11px;padding:9px 16px;background:linear-gradient(180deg,#ffd166,#f5a623);color:#17303c;font-weight:900;cursor:pointer}
 .rifEmpty{border:1.5px dashed rgba(255,255,255,.35);border-radius:14px;padding:20px 16px;font-size:14.5px;line-height:1.45;background:rgba(255,255,255,.03)}
@@ -283,9 +283,10 @@ function openModal(kind){
    window.__rifPreconnect=netReady;
    const html=await (await fetch(location.href)).text();
    const srcs=[...new Set([...html.matchAll(/["']([^"']+\.js)["']/g)].map(m=>m[1]))]
-     .filter(s=>!/splash|saves/.test(s));
+     .filter(s=>!/splash|saves/.test(s)).filter(s=>![...document.scripts].some(el=>el.src&&el.src.endsWith(s.replace(/^\.\//,''))));
    root.remove();
    for(const src of srcs)await loadScript(src);
+   dispatchEvent(new CustomEvent('rif-preconnect-ready'));
  }
  $('rifAction').onclick=async()=>{
   if(mode==='local'){enter(null);return;}
